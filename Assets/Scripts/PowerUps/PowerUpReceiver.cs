@@ -32,7 +32,11 @@ public class PowerUpReceiver : MonoBehaviour
     float speedTimer;
 
     public float SpeedBoostRemaining => speedTimer;
+    public float SpeedBoostDuration => speedBoostDuration;
+    public bool SpeedBoostActive => speedTimer > 0f;
     public event Action<PowerUpType> PickedUp;
+    /// <summary>true saat speed boost mulai / diulang, false saat habis. Hanya pemberitahuan (untuk UI).</summary>
+    public event Action<bool> SpeedBoostChanged;
 
     void Awake()
     {
@@ -47,15 +51,22 @@ public class PowerUpReceiver : MonoBehaviour
         {
             case PowerUpType.ExtraBomb:
                 if (bombPlacer != null)
+                {
                     bombPlacer.maxBombs = Mathf.Min(bombPlacer.maxBombs + bombsPerPickup, maxBombsLimit);
+                    bombPlacer.NotifyStatsChanged();
+                }
                 break;
             case PowerUpType.BlastRange:
                 if (bombPlacer != null)
+                {
                     bombPlacer.bombRange = Mathf.Min(bombPlacer.bombRange + rangePerPickup, maxRangeLimit);
+                    bombPlacer.NotifyStatsChanged();
+                }
                 break;
             case PowerUpType.SpeedBoost:
                 speedTimer = speedBoostDuration;
                 if (mover != null) mover.speedMultiplier = speedMultiplier;
+                SpeedBoostChanged?.Invoke(true);
                 break;
         }
         PickedUp?.Invoke(type);
@@ -69,6 +80,7 @@ public class PowerUpReceiver : MonoBehaviour
         {
             speedTimer = 0f;
             if (mover != null) mover.speedMultiplier = baseSpeedMultiplier;
+            SpeedBoostChanged?.Invoke(false);
         }
     }
 }

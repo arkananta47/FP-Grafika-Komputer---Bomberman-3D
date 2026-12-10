@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,6 +11,23 @@ public class Bomb : MonoBehaviour
 {
     static readonly List<Bomb> Active = new List<Bomb>();
     static readonly Vector2Int[] Directions = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+
+    /// <summary>Satu petak yang benar-benar terkena ledakan (untuk efek visual).</summary>
+    public struct BlastCell
+    {
+        public Vector2Int Cell;
+        /// <summary>Jarak dari pusat dalam petak (0 = petak bom).</summary>
+        public int Step;
+        /// <summary>Petak ini berisi bata yang dihancurkan ledakan ini.</summary>
+        public bool Brick;
+    }
+
+    /// <summary>
+    /// Dipanggil sekali setiap bom meledak, setelah api & kerusakan diproses. Hanya untuk efek visual/suara;
+    /// daftar petak dipakai ulang, jangan disimpan.
+    /// </summary>
+    public static event Action<Bomb, ArenaGenerator, IReadOnlyList<BlastCell>> Exploded;
+    static readonly List<BlastCell> BlastBuffer = new List<BlastCell>();
 
     [Header("Visual")]
     [Tooltip("Objek yang dianimasikan (muncul & berdenyut). Kosong = objek ini.")]
@@ -110,6 +128,8 @@ public class Bomb : MonoBehaviour
         exploded = true;
         arena.RemoveBlocker(Cell);
 
+        BlastBuffer.Clear();
+        BlastBuffer.Add(new BlastCell { Cell = Cell, Step = 0 });
         SpawnFlame(Cell);
         foreach (var dir in Directions)
         {
@@ -119,6 +139,7 @@ public class Bomb : MonoBehaviour
                 var type = arena.GetCell(c);
                 if (type == CellType.Wall) break;          // tembok/pilar: api berhenti sebelum petak ini
 
+                BlastBuffer.Add(new BlastCell { Cell = c, Step = i, Brick = type == CellType.Brick });
                 SpawnFlame(c);
                 if (type == CellType.Brick)                // bata pertama hancur, api berhenti
                 {
@@ -133,6 +154,8 @@ public class Bomb : MonoBehaviour
                 }
             }
         }
+
+        Exploded?.Invoke(this, arena, BlastBuffer);
 
         if (owner != null) owner.OnBombFinished(this);
         Destroy(gameObject);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -23,6 +24,16 @@ public class BombPlacer : MonoBehaviour
     readonly List<Bomb> activeBombs = new List<Bomb>();
 
     public int ActiveBombCount => activeBombs.Count;
+    /// <summary>Bom yang masih bisa ditaruh sekarang.</summary>
+    public int AvailableBombs => Mathf.Max(0, maxBombs - activeBombs.Count);
+
+    /// <summary>
+    /// Dipanggil saat jumlah bom aktif, maxBombs, atau bombRange berubah (untuk UI). Hanya pemberitahuan.
+    /// </summary>
+    public event Action<BombPlacer> StatsChanged;
+
+    /// <summary>Panggil setelah mengubah maxBombs / bombRange dari luar (mis. power-up).</summary>
+    public void NotifyStatsChanged() => StatsChanged?.Invoke(this);
 
     void Awake()
     {
@@ -43,9 +54,18 @@ public class BombPlacer : MonoBehaviour
         bomb.name = $"Bomb_{cell.x}_{cell.y}";
         bomb.Init(arena, cell, bombRange, fuseTime, this);
         activeBombs.Add(bomb);
+        NotifyStatsChanged();
         return true;
     }
 
     /// <summary>Dipanggil bom saat meledak / dihapus.</summary>
-    public void OnBombFinished(Bomb bomb) => activeBombs.Remove(bomb);
+    public void OnBombFinished(Bomb bomb)
+    {
+        if (activeBombs.Remove(bomb)) NotifyStatsChanged();
+    }
+
+    void OnValidate()
+    {
+        if (Application.isPlaying) NotifyStatsChanged(); // nilai diubah di Inspector saat Play
+    }
 }
