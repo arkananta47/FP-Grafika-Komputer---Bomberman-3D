@@ -45,6 +45,11 @@ public class ArenaGenerator : MonoBehaviour
     public bool generateOnStart = true;
     [Min(0.01f)] public float floorThickness = 0.2f;
 
+    [Header("Visual")]
+    [Tooltip("Skala visual balok bata (anak 'Visual' di prefab Brick). Collider & logika grid tetap 1 petak; alas tetap menempel di lantai.")]
+    [Range(0.5f, 1f)] public float brickVisualScale = 0.85f;
+    const string BrickVisualName = "Visual";
+
     // Data grid diratakan (index = y * width + x) supaya ikut diserialisasi di Edit mode.
     [SerializeField, HideInInspector] CellType[] cells;
     [SerializeField, HideInInspector] int gridWidth;
@@ -146,7 +151,30 @@ public class ArenaGenerator : MonoBehaviour
             var go = Spawn(prefab, root, $"{type}_{x}_{y}");
             go.transform.position = GridToWorld(c) + Vector3.up * (cellSize * 0.5f);
             go.transform.localScale = Vector3.one * cellSize;
+            if (type == CellType.Brick) ApplyBrickVisual(go.transform);
             cellObjects[c] = go;
+        }
+    }
+
+    /// <summary>Kecilkan hanya visual bata; alasnya tetap di lantai (pivot root = tengah kubus 1x1x1).</summary>
+    void ApplyBrickVisual(Transform brick)
+    {
+        var visual = brick.Find(BrickVisualName);
+        if (visual == null) return;
+        visual.localScale = Vector3.one * brickVisualScale;
+        visual.localPosition = new Vector3(0f, -(1f - brickVisualScale) * 0.5f, 0f);
+    }
+
+    void OnValidate()
+    {
+        // Perubahan brickVisualScale di Inspector langsung terlihat pada bata yang sudah ada.
+        if (!gameObject.scene.IsValid()) return; // abaikan aset prefab
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var container = transform.GetChild(i);
+            if (container.name != RootName) continue;
+            foreach (Transform child in container)
+                if (child.name.StartsWith(nameof(CellType.Brick))) ApplyBrickVisual(child);
         }
     }
 
