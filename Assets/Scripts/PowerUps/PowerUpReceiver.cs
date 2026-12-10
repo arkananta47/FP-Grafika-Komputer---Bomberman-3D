@@ -1,0 +1,74 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// Menerapkan efek power-up ke karakter ini. Karakter tanpa komponen ini tidak bisa mengambil power-up.
+/// </summary>
+[DisallowMultipleComponent]
+public class PowerUpReceiver : MonoBehaviour
+{
+    [Tooltip("Kosong = dicari otomatis.")]
+    public BombPlacer bombPlacer;
+    [Tooltip("Kosong = dicari otomatis.")]
+    public GridMover mover;
+
+    [Header("Extra Bomb")]
+    [Min(1)] public int bombsPerPickup = 1;
+    [Tooltip("Batas jumlah bom aktif maksimum.")]
+    [Min(1)] public int maxBombsLimit = 8;
+
+    [Header("Blast Range")]
+    [Min(1)] public int rangePerPickup = 1;
+    [Tooltip("Batas jangkauan ledakan.")]
+    [Min(1)] public int maxRangeLimit = 8;
+
+    [Header("Speed Boost")]
+    [Tooltip("Pengali kecepatan selama efek aktif (> 1 memakai animasi Running Fast).")]
+    [Min(1.01f)] public float speedMultiplier = 1.6f;
+    [Tooltip("Lama efek kecepatan (detik). Mengambil lagi mengulang timer.")]
+    [Min(0.1f)] public float speedBoostDuration = 10f;
+
+    float baseSpeedMultiplier = 1f;
+    float speedTimer;
+
+    public float SpeedBoostRemaining => speedTimer;
+    public event Action<PowerUpType> PickedUp;
+
+    void Awake()
+    {
+        if (bombPlacer == null) bombPlacer = GetComponent<BombPlacer>();
+        if (mover == null) mover = GetComponent<GridMover>();
+        if (mover != null) baseSpeedMultiplier = mover.speedMultiplier;
+    }
+
+    public void Apply(PowerUpType type)
+    {
+        switch (type)
+        {
+            case PowerUpType.ExtraBomb:
+                if (bombPlacer != null)
+                    bombPlacer.maxBombs = Mathf.Min(bombPlacer.maxBombs + bombsPerPickup, maxBombsLimit);
+                break;
+            case PowerUpType.BlastRange:
+                if (bombPlacer != null)
+                    bombPlacer.bombRange = Mathf.Min(bombPlacer.bombRange + rangePerPickup, maxRangeLimit);
+                break;
+            case PowerUpType.SpeedBoost:
+                speedTimer = speedBoostDuration;
+                if (mover != null) mover.speedMultiplier = speedMultiplier;
+                break;
+        }
+        PickedUp?.Invoke(type);
+    }
+
+    void Update()
+    {
+        if (speedTimer <= 0f) return;
+        speedTimer -= Time.deltaTime;
+        if (speedTimer <= 0f)
+        {
+            speedTimer = 0f;
+            if (mover != null) mover.speedMultiplier = baseSpeedMultiplier;
+        }
+    }
+}
