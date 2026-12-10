@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &1934458095050604517
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3772910041337188831, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4299955802846959677, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7602573b79f0c50a086f0a843b39058a, type: 2}
+    - target: {fileID: 4299955802846959677, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f39d85864b6e6e442a204098ef508d91, type: 2}
+    - target: {fileID: 4299955802846959677, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5c06df06810b20ca480cb4b58c4f596c, type: 2}
+    - target: {fileID: 4299955802846959677, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: 'm_Materials.Array.data[7]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7c9a43199c392043aaf4ef2eed890e39, type: 2}
+    - target: {fileID: 4751970323513230268, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: m_Name
+      value: Enemy
+      objectReference: {fileID: 0}
+    - target: {fileID: 5408000929526617877, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: 'disableOnDeath.Array.data[1]'
+      value: 
+      objectReference: {fileID: 3952290429147895577}
+    m_RemovedComponents:
+    - {fileID: 7039782052875089626, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4751970323513230268, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3952290429147895577}
+  m_SourcePrefab: {fileID: 100100000, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+--- !u!1 &6569327672699845721 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4751970323513230268, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+  m_PrefabInstance: {fileID: 1934458095050604517}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3952290429147895577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6569327672699845721}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08687893abb27a19397ad5995f827982, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyAIController
+  arena: {fileID: 0}
+  thinkDelay: 0.15
+  startDelay: 1
+  aggression: 0.85
+  brickBombChance: 0.9
+  powerUpSearchDistance: 10
+  safetyMargin: 0.3
+  defaultFlameDuration: 0.6

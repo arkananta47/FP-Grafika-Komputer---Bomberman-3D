@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -6,6 +7,10 @@ using UnityEngine;
 /// </summary>
 public class Explosion : MonoBehaviour
 {
+    static readonly List<Explosion> Active = new List<Explosion>();
+    /// <summary>Semua api yang sedang menyala (dipakai AI). Jangan diubah.</summary>
+    public static IReadOnlyList<Explosion> All => Active;
+
     [Tooltip("Bagian awal durasi untuk membesar (0..1).")]
     [Range(0.01f, 0.5f)] public float growPortion = 0.15f;
     [Tooltip("Bagian akhir durasi untuk mengecil (0..1).")]
@@ -15,6 +20,13 @@ public class Explosion : MonoBehaviour
     Vector2Int cell;
     Vector3 baseScale;
     float duration = 0.6f, age;
+
+    public Vector2Int Cell => cell;
+    /// <summary>Sisa waktu api masih berbahaya (detik).</summary>
+    public float TimeLeft => Mathf.Max(0f, duration - age);
+
+    void OnEnable() => Active.Add(this);
+    void OnDisable() => Active.Remove(this);
 
     void Awake()
     {

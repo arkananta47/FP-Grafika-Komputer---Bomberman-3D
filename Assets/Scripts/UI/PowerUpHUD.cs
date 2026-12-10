@@ -1,8 +1,10 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
-/// HUD power-up di atas layar: jumlah bom (tersedia/maksimal), jarak ledakan, dan sisa waktu speed boost.
+/// HUD power-up di pojok kiri atas (tersusun vertikal): jumlah bom (tersedia/maksimal), jarak ledakan, dan sisa
+/// waktu speed boost sebagai lingkaran pie yang menyusut.
 /// Semua angka dibaca dari komponen Player (BombPlacer & PowerUpReceiver) saat event-nya terpicu;
 /// HUD tidak menyimpan salinan nilai gameplay. Hitung mundur speed dibaca langsung dari
 /// <see cref="PowerUpReceiver.SpeedBoostRemaining"/> selama efek aktif.
@@ -11,6 +13,8 @@ using UnityEngine;
 public class PowerUpHUD : MonoBehaviour
 {
     [Header("Sumber data (kosong = Player dengan PlayerInputController)")]
+    [Tooltip("Karakter yang ditampilkan (pemain atau musuh). Kosong = pemain.")]
+    public GameObject target;
     public BombPlacer bombPlacer;
     public PowerUpReceiver receiver;
 
@@ -26,8 +30,11 @@ public class PowerUpHUD : MonoBehaviour
     public RectTransform speedCard;
     public CanvasGroup speedGroup;
     public TMP_Text speedText;
-    [Tooltip("Isi bar; lebarnya diatur lewat anchorMax.x (0..1).")]
-    public RectTransform speedBarFill;
+    [Tooltip("Lingkaran pie sisa waktu (Image Filled, Radial 360). fillAmount = sisa / durasi.")]
+    public Image speedPie;
+    public Color speedPieColor = new Color(0.35f, 0.85f, 1f);
+    [Tooltip("Warna pie saat sisa waktu di bawah blinkWarningTime.")]
+    public Color speedPieWarningColor = new Color(1f, 0.55f, 0.15f);
     [Tooltip("Teks saat speed boost tidak aktif.")]
     public string speedInactiveText = "-";
 
@@ -50,14 +57,15 @@ public class PowerUpHUD : MonoBehaviour
 
     void Awake()
     {
-        if (bombPlacer == null || receiver == null)
+        if (target == null)
         {
             var input = FindAnyObjectByType<PlayerInputController>();
-            if (input != null)
-            {
-                if (bombPlacer == null) bombPlacer = input.GetComponent<BombPlacer>();
-                if (receiver == null) receiver = input.GetComponent<PowerUpReceiver>();
-            }
+            if (input != null) target = input.gameObject;
+        }
+        if (target != null)
+        {
+            if (bombPlacer == null) bombPlacer = target.GetComponent<BombPlacer>();
+            if (receiver == null) receiver = target.GetComponent<PowerUpReceiver>();
         }
     }
 
@@ -107,14 +115,13 @@ public class PowerUpHUD : MonoBehaviour
         float remaining = active ? receiver.SpeedBoostRemaining : 0f;
         float duration = receiver != null ? Mathf.Max(0.01f, receiver.SpeedBoostDuration) : 1f;
 
-        if (speedText != null) speedText.text = active ? Mathf.CeilToInt(remaining) + "s" : speedInactiveText;
+        if (speedText != null) speedText.text = active ? Mathf.CeilToInt(remaining).ToString() : speedInactiveText;
 
-        if (speedBarFill != null)
+        if (speedPie != null)
         {
-            var max = speedBarFill.anchorMax;
-            max.x = active ? Mathf.Clamp01(remaining / duration) : 0f;
-            speedBarFill.anchorMax = max;
-            speedBarFill.gameObject.SetActive(active);
+            speedPie.fillAmount = active ? Mathf.Clamp01(remaining / duration) : 0f;
+            speedPie.color = active && remaining <= blinkWarningTime ? speedPieWarningColor : speedPieColor;
+            speedPie.enabled = active;
         }
 
         if (speedGroup != null)

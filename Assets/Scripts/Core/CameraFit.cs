@@ -9,7 +9,9 @@ using UnityEngine.Rendering;
 ///
 /// Mode Fit: membingkai arena sebesar mungkin di layar dengan kamera perspective yang miring (pitch), tanpa yaw/roll.
 ///
-/// Cara kerja: kotak arena (lebar x panjang grid, dari dasar lantai sampai tinggi tembok/karakter) punya 8 titik sudut.
+/// Yang dibingkai adalah bentuk arena yang sebenarnya, berupa dua kotak: area main (dari lantai sampai tinggi
+/// karakter) dan badan air di sekelilingnya (rendah, di bawah lantai). Tanpa air: satu kotak grid penuh.
+/// Cara kerja: titik-titik sudut kotak tersebut (relatif pusat arena).
 /// Dengan rotasi kamera tetap, posisi kamera = pusatArena + a*right + b*up - d*forward. Untuk tiap titik,
 /// syarat "masuk layar dengan margin" adalah |x| <= k*z (horizontal & vertikal), linear terhadap a, b, d.
 /// Jarak d terkecil yang memenuhi semua titik dihitung langsung, dan a, b dipilih agar sisa ruang kiri = kanan,
@@ -115,15 +117,8 @@ public class CameraFit : MonoBehaviour
             return;
         }
 
-        int w = arena.HasGrid ? arena.Width : arena.width;
-        int h = arena.HasGrid ? arena.Height : arena.height;
-        float cell = arena.CellSize;
         Vector3 center = arena.transform.position;
-
-        float halfX = w * cell * 0.5f;
-        float halfZ = h * cell * 0.5f;
-        float yMin = -arena.floorThickness;
-        float yMax = Mathf.Max(cell, characterHeight);
+        Vector3[] pts = GetFramePoints();
 
         Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
         Vector3 right = rot * Vector3.right;
@@ -138,13 +133,10 @@ public class CameraFit : MonoBehaviour
         float kBottom = tanV * scale;
         float kH = tanV * aspect * scale;
 
-        // Untuk setiap sudut (relatif pusat arena): x, y, z di sumbu kamera.
+        // Untuk setiap titik (relatif pusat arena): x, y, z di sumbu kamera.
         float maxA = float.MinValue, maxB = float.MinValue, maxC = float.MinValue, maxD = float.MinValue;
-        for (int i = 0; i < 8; i++)
+        foreach (var p in pts)
         {
-            var p = new Vector3((i & 1) == 0 ? -halfX : halfX,
-                                (i & 2) == 0 ? yMin : yMax,
-                                (i & 4) == 0 ? -halfZ : halfZ);
             float x = Vector3.Dot(p, right);
             float y = Vector3.Dot(p, up);
             float z = Vector3.Dot(p, forward);
@@ -158,8 +150,8 @@ public class CameraFit : MonoBehaviour
 
         // Geser kamera agar sisa ruang di dalam batas sama di kedua sisi (dihitung di koordinat layar, bukan linear,
         // karena titik terjauh kiri/kanan atau atas/bawah bisa berada di kedalaman berbeda).
-        float offsetRight = CenterOffset(halfX, yMin, yMax, halfZ, right, forward, distance, kH, kH);
-        float offsetUp = CenterOffset(halfX, yMin, yMax, halfZ, up, forward, distance, kTop, kBottom);
+        float offsetRight = CenterOffset(pts, right, forward, distance, kH, kH);
+        float offsetUp = CenterOffset(pts, up, forward, distance, kTop, kBottom);
         Vector3 position = center + right * offsetRight + up * offsetUp - forward * distance;
         Apply(position, rot);
     }
@@ -183,6 +175,38 @@ public class CameraFit : MonoBehaviour
         cam.orthographic = false;
         cam.fieldOfView = fieldOfView;
         transform.SetPositionAndRotation(position, rot);
+    }
+
+    /// <summary>
+    /// Sudut-sudut bentuk arena relatif ke pusatnya: kotak area main (lantai..tinggi karakter) + badan air
+    /// (dasar air..permukaan air). Tanpa material air: satu kotak grid penuh dari dasar lantai.
+    /// </summary>
+    Vector3[] GetFramePoints()
+    {
+        int w = arena.HasGrid ? arena.Width : arena.width;
+        int h = arena.HasGrid ? arena.Height : arena.height;
+        float cell = arena.CellSize;
+        float yMax = Mathf.Max(cell, characterHeight);
+
+        if (arena.waterMaterial == null)
+            return BoxCorners(w * cell * 0.5f, h * cell * 0.5f, -arena.floorThickness, yMax, null);
+
+        var pts = BoxCorners((w - 2) * cell * 0.5f, (h - 2) * cell * 0.5f, 0f, yMax, null);
+        float ring = arena.waterWidthCells * cell;
+        return BoxCorners((w - 2) * cell * 0.5f + ring, (h - 2) * cell * 0.5f + ring,
+                          arena.waterLevel - arena.waterDepth, arena.waterLevel, pts);
+    }
+
+    static Vector3[] BoxCorners(float halfX, float halfZ, float yMin, float yMax, Vector3[] append)
+    {
+        int start = append != null ? append.Length : 0;
+        var pts = new Vector3[start + 8];
+        if (append != null) append.CopyTo(pts, 0);
+        for (int i = 0; i < 8; i++)
+            pts[start + i] = new Vector3((i & 1) == 0 ? -halfX : halfX,
+                                         (i & 2) == 0 ? yMin : yMax,
+                                         (i & 4) == 0 ? -halfZ : halfZ);
+        return pts;
     }
 
     /// <summary>
@@ -238,18 +262,16 @@ public class CameraFit : MonoBehaviour
     /// (<paramref name="limitPos"/>) sama dengan sisa ruang ke batas negatif (<paramref name="limitNeg"/>).
     /// Batas dalam satuan tan (x/z). Selisihnya turun monoton terhadap s → bisection.
     /// </summary>
-    static float CenterOffset(float halfX, float yMin, float yMax, float halfZ, Vector3 axis, Vector3 forward, float distance,
-                              float limitPos, float limitNeg)
+    static float CenterOffset(Vector3[] pts, Vector3 axis, Vector3 forward, float distance, float limitPos, float limitNeg)
     {
-        var u = new float[8];
-        var depth = new float[8];
+        int count = pts.Length;
+        var u = new float[count];
+        var depth = new float[count];
         float lo = float.MaxValue, hi = float.MinValue;
         float maxDepth = 0f;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < count; i++)
         {
-            var p = new Vector3((i & 1) == 0 ? -halfX : halfX,
-                                (i & 2) == 0 ? yMin : yMax,
-                                (i & 4) == 0 ? -halfZ : halfZ);
+            var p = pts[i];
             u[i] = Vector3.Dot(p, axis);
             depth[i] = Mathf.Max(1e-4f, Vector3.Dot(p, forward) + distance);
             lo = Mathf.Min(lo, u[i]);
@@ -265,7 +287,7 @@ public class CameraFit : MonoBehaviour
         {
             float s = (lo + hi) * 0.5f;
             float pos = float.MinValue, neg = float.MinValue;
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < count; i++)
             {
                 float n = (u[i] - s) / depth[i];
                 pos = Mathf.Max(pos, n);

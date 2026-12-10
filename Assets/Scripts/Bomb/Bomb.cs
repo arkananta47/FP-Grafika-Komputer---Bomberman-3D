@@ -56,6 +56,12 @@ public class Bomb : MonoBehaviour
 
     public Vector2Int Cell { get; private set; }
     public int Range { get; private set; }
+    /// <summary>Sisa waktu sampai meledak (detik).</summary>
+    public float TimeLeft => timer;
+    public bool IsArmed => initialized && !exploded;
+    public float FlameDuration => flameDuration;
+    /// <summary>Semua bom yang sedang ada (dipakai AI untuk memperkirakan bahaya). Jangan diubah.</summary>
+    public static IReadOnlyList<Bomb> All => Active;
 
     public static Bomb FindAt(Vector2Int cell)
     {
