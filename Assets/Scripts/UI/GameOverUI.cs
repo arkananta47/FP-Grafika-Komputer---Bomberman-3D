@@ -52,6 +52,9 @@ public class GameOverUI : MonoBehaviour
 
     bool finished;
 
+    /// <summary>True setelah ronde selesai (menang/kalah).</summary>
+    public bool IsFinished => finished;
+
     void Awake()
     {
         if (players == null || players.Length == 0)

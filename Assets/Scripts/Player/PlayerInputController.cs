@@ -66,6 +66,7 @@ public class PlayerInputController : MonoBehaviour
 
     void Update()
     {
+        if (GamePause.IsPaused) return;
         if (bombPlacer != null && placeBomb.WasPressedThisFrame()) bombPlacer.TryPlaceBomb();
 
         Vector2 v = move.ReadValue<Vector2>();

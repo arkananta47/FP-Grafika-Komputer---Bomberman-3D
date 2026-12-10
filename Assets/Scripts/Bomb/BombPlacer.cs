@@ -10,6 +10,8 @@ using UnityEngine;
 public class BombPlacer : MonoBehaviour
 {
     public Bomb bombPrefab;
+    [Tooltip("Warna badan bom milik karakter ini (aksen karakter). Alpha 0 = warna asli prefab.")]
+    public Color bombColor = new Color(0f, 0f, 0f, 0f);
     [Tooltip("Kosong = dicari otomatis.")]
     public ArenaGenerator arena;
 
@@ -56,6 +58,7 @@ public class BombPlacer : MonoBehaviour
         var bomb = Instantiate(bombPrefab, arena.GridToWorld(cell), Quaternion.identity);
         bomb.name = $"Bomb_{cell.x}_{cell.y}";
         bomb.Init(arena, cell, bombRange, fuseTime, this);
+        if (bombColor.a > 0f) bomb.SetBodyColor(bombColor);
         activeBombs.Add(bomb);
         NotifyStatsChanged();
         AnyBombPlaced?.Invoke(this, bomb);

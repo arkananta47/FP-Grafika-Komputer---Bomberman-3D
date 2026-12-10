@@ -43,6 +43,10 @@ public class ArenaGenerator : MonoBehaviour
     public GameObject floorPrefab;
     public GameObject wallPrefab;
     public GameObject brickPrefab;
+    [Tooltip("Variasi obstacle yang bisa dihancurkan (mis. pohon, semak). Dipilih acak per petak (stabil untuk seed yang sama). Kosong = pakai brickPrefab.")]
+    public GameObject[] brickVariants;
+    [Tooltip("Putar visual obstacle secara acak di sumbu Y supaya tidak seragam.")]
+    public bool randomBrickRotation = true;
 
     [Header("Behaviour")]
     public bool generateOnStart = true;
@@ -173,13 +177,23 @@ public class ArenaGenerator : MonoBehaviour
             var c = new Vector2Int(x, y);
             var type = GetCell(c);
             if (IsBorder(c)) continue; // tembok luar: hanya data grid, visualnya garis batas
-            GameObject prefab = type == CellType.Wall ? wallPrefab : type == CellType.Brick ? brickPrefab : null;
+            GameObject prefab = type == CellType.Wall ? wallPrefab : type == CellType.Brick ? PickBrickPrefab(c) : null;
             if (prefab == null) continue;
 
             var go = Spawn(prefab, root, $"{type}_{x}_{y}");
             go.transform.position = GridToWorld(c) + Vector3.up * (cellSize * 0.5f);
             go.transform.localScale = Vector3.one * cellSize;
-            if (type == CellType.Brick) ApplyBrickVisual(go.transform);
+            if (type == CellType.Brick)
+            {
+                ApplyBrickVisual(go.transform);
+                var visual = go.transform.Find(BrickVisualName);
+                if (visual != null && randomBrickRotation)
+                {
+                    // Peti (brickPrefab) tetap lurus dengan grid: putar kelipatan 90°. Pohon bebas.
+                    float yaw = prefab == brickPrefab ? Mathf.Floor(CellHash(c, 7) * 4f) * 90f : CellHash(c, 7) * 360f;
+                    visual.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                }
+            }
             else go.transform.position += Vector3.down * (cellSize * (1f - innerWallHeight));
             cellObjects[c] = go;
         }
@@ -299,6 +313,24 @@ public class ArenaGenerator : MonoBehaviour
             mr.GetPropertyBlock(block);
             block.SetVector(BaseMapStId, new Vector4(w - 2, h - 2, 0f, 0f));
             mr.SetPropertyBlock(block);
+        }
+    }
+
+    GameObject PickBrickPrefab(Vector2Int c)
+    {
+        if (brickVariants == null || brickVariants.Length == 0) return brickPrefab;
+        int i = Mathf.Min(brickVariants.Length - 1, (int)(CellHash(c, 3) * brickVariants.Length));
+        return brickVariants[i] != null ? brickVariants[i] : brickPrefab;
+    }
+
+    /// <summary>Angka acak 0..1 yang tetap untuk petak + seed yang sama.</summary>
+    float CellHash(Vector2Int c, int salt)
+    {
+        unchecked
+        {
+            uint h = (uint)(c.x * 73856093) ^ (uint)(c.y * 19349663) ^ (uint)(seed * 83492791) ^ (uint)(salt * 2654435761u);
+            h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+            return (h & 0xFFFFFF) / (float)0x1000000;
         }
     }
 

@@ -20,6 +20,8 @@ public class Bomb : MonoBehaviour
         public int Step;
         /// <summary>Petak ini berisi bata yang dihancurkan ledakan ini.</summary>
         public bool Brick;
+        /// <summary>Serpihan khusus obstacle yang hancur (null = serpihan bawaan).</summary>
+        public PooledEffect Debris;
     }
 
     /// <summary>
@@ -92,6 +94,28 @@ public class Bomb : MonoBehaviour
         initialized = true;
     }
 
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+    [Tooltip("Awal nama material badan bom (yang diwarnai sesuai pemilik).")]
+    public string bodyMaterialPrefix = "Mt_bombs";
+
+    /// <summary>Warnai badan bom (material berawalan bodyMaterialPrefix) tanpa mengubah material asli.</summary>
+    public void SetBodyColor(Color color)
+    {
+        var block = new MaterialPropertyBlock();
+        foreach (var r in GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.StartsWith(bodyMaterialPrefix)) continue;
+                r.GetPropertyBlock(block, i);
+                block.SetColor(BaseColorId, color);
+                r.SetPropertyBlock(block, i);
+            }
+        }
+    }
+
     /// <summary>Picu ledakan lebih cepat (rantai). Tidak memperlambat bom yang sudah hampir meledak.</summary>
     public void TriggerChain(float delay)
     {
@@ -145,7 +169,14 @@ public class Bomb : MonoBehaviour
                 var type = arena.GetCell(c);
                 if (type == CellType.Wall) break;          // tembok/pilar: api berhenti sebelum petak ini
 
-                BlastBuffer.Add(new BlastCell { Cell = c, Step = i, Brick = type == CellType.Brick });
+                PooledEffect debris = null;
+                if (type == CellType.Brick)
+                {
+                    var obj = arena.GetCellObject(c);
+                    var info = obj != null ? obj.GetComponent<ObstacleDebris>() : null;
+                    if (info != null) debris = info.debris;
+                }
+                BlastBuffer.Add(new BlastCell { Cell = c, Step = i, Brick = type == CellType.Brick, Debris = debris });
                 SpawnFlame(c);
                 if (type == CellType.Brick)                // bata pertama hancur, api berhenti
                 {

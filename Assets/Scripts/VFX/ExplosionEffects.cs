@@ -95,7 +95,7 @@ public class ExplosionEffects : MonoBehaviour
             }
 
             // Bata sudah hilang di frame ini (logika), jadi serpihan langsung muncul menggantikannya.
-            if (c.Brick) Spawn(crateDebrisPrefab, pos, debrisSize, 0f, 1f);
+            if (c.Brick) Spawn(c.Debris != null ? c.Debris : crateDebrisPrefab, pos, debrisSize, 0f, 1f);
         }
 
         if (cameraShake != null) cameraShake.AddShake(shakePerExplosion);

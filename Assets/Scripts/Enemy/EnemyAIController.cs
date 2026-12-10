@@ -21,13 +21,19 @@ public class EnemyAIController : MonoBehaviour
 
     [Header("Perilaku")]
     [Tooltip("Jeda berpikir saat diam (detik). Makin besar makin lambat bereaksi.")]
-    [Min(0f)] public float thinkDelay = 0.15f;
+    [Min(0f)] public float thinkDelay = 0.35f;
     [Tooltip("Jeda sebelum mulai bergerak di awal permainan (detik).")]
-    [Min(0f)] public float startDelay = 1f;
+    [Min(0f)] public float startDelay = 2f;
     [Tooltip("Peluang menaruh bom saat pemain berada di jalur ledakan (0..1).")]
-    [Range(0f, 1f)] public float aggression = 0.85f;
+    [Range(0f, 1f)] public float aggression = 0.6f;
     [Tooltip("Peluang menaruh bom untuk menghancurkan bata (0..1). Kurang dari 1 = sesekali melewatkan.")]
     [Range(0f, 1f)] public float brickBombChance = 0.9f;
+    [Tooltip("Seberapa kuat bot mengutamakan titik bom yang mengenai pemain (dalam petak jarak). Makin kecil makin jarang memburu.")]
+    [Min(0f)] public float huntBonus = 3f;
+    [Tooltip("Peluang bot ragu sejenak setiap sampai di petak (hanya saat aman). Membuat bot lebih manusiawi & mudah dilawan.")]
+    [Range(0f, 1f)] public float hesitateChance = 0.15f;
+    [Tooltip("Lama ragu (detik, min..maks).")]
+    public Vector2 hesitateTime = new Vector2(0.3f, 0.7f);
     [Tooltip("Power-up lebih jauh dari ini (petak) diabaikan.")]
     [Min(1)] public int powerUpSearchDistance = 10;
     [Tooltip("Cadangan waktu (detik) terhadap api saat menilai aman/tidaknya petak.")]
@@ -86,7 +92,7 @@ public class EnemyAIController : MonoBehaviour
 
     void Update()
     {
-        if (arena == null || (health != null && !health.IsAlive)) return;
+        if (GamePause.IsPaused || arena == null || (health != null && !health.IsAlive)) return;
         if (player != null && !player.IsAlive)
         {
             // Pemain kalah: ronde selesai, bot berhenti di tempat (tidak bergerak / menaruh bom lagi).
@@ -103,7 +109,8 @@ public class EnemyAIController : MonoBehaviour
 
         mover.Stop();
         thinkTimer -= Time.deltaTime;
-        if (thinkTimer > 0f) return;
+        // Saat menunggu/ragu tetap waspada: bahaya baru langsung direspons.
+        if (thinkTimer > 0f && !InDangerNow()) return;
         thinkTimer = thinkDelay;
         Think();
     }
@@ -128,6 +135,13 @@ public class EnemyAIController : MonoBehaviour
         {
             // Sampai di tengah petak berikutnya: pikir ulang (bahaya bisa berubah setiap saat).
             pathIndex++;
+            if (hesitateChance > 0f && Random.value < hesitateChance && !InDangerNow())
+            {
+                path.Clear();
+                mover.Stop();
+                thinkTimer = Random.Range(hesitateTime.x, Mathf.Max(hesitateTime.x, hesitateTime.y));
+                return;
+            }
             Think();
             return;
         }
@@ -187,7 +201,7 @@ public class EnemyAIController : MonoBehaviour
                                 (c, d) =>
                                 {
                                     BlastValue(c, placer.bombRange, out bool hitsPlayer);
-                                    return d - (hitsPlayer ? 6f : 0f) + Random.value * 0.5f;
+                                    return d - (hitsPlayer ? huntBonus : 0f) + Random.value * 1f;
                                 });
             if (spot.HasValue)
             {
@@ -207,6 +221,12 @@ public class EnemyAIController : MonoBehaviour
             }
         }
         SetPath(null);
+    }
+
+    bool InDangerNow()
+    {
+        BuildDanger(null);
+        return danger.ContainsKey(mover.CurrentCell);
     }
 
     bool WantsToBomb(Vector2Int cur)

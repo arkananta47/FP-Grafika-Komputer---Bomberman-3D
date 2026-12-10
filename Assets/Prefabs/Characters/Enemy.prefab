@@ -72,6 +72,18 @@ PrefabInstance:
       propertyPath: 'disableOnDeath.Array.data[1]'
       value: 
       objectReference: {fileID: 3952290429147895577}
+    - target: {fileID: 7987357856960688346, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: bombColor.b
+      value: 0.17
+      objectReference: {fileID: 0}
+    - target: {fileID: 7987357856960688346, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: bombColor.g
+      value: 0.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 7987357856960688346, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
+      propertyPath: bombColor.r
+      value: 0.86
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 7039782052875089626, guid: 5d3e77065771fe41eb7bbf1b4b8210ad, type: 3}
     m_RemovedGameObjects: []
@@ -99,10 +111,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAIController
   arena: {fileID: 0}
-  thinkDelay: 0.15
-  startDelay: 1
-  aggression: 0.85
+  thinkDelay: 0.35
+  startDelay: 2
+  aggression: 0.6
   brickBombChance: 0.9
+  huntBonus: 3
+  hesitateChance: 0.15
+  hesitateTime: {x: 0.3, y: 0.7}
   powerUpSearchDistance: 10
   safetyMargin: 0.3
   defaultFlameDuration: 0.6

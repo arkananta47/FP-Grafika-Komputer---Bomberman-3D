@@ -484,6 +484,126 @@ public static partial class HudBuilder
         Debug.Log("HudBuilder: Game Over UI dibuat.");
     }
 
+    // ------------------------------------------------------------------ Pause
+
+    const string PauseIconPath = Dir + "/Icon_Pause.png";
+
+    [MenuItem("Tools/Bomberman/Build Pause UI")]
+    public static void BuildPause()
+    {
+        if (Application.isPlaying) { Debug.LogWarning("HudBuilder: keluar dari Play mode dulu."); return; }
+        var ui = LoadUiAssets();
+        if (ui.Font == null) return;
+        var icon = SaveSprite(PauseIconPath, DrawPauseIcon(), Vector4.zero);
+
+        var old = GameObject.Find("PauseUI");
+        if (old != null) Object.DestroyImmediate(old);
+
+        // Di atas HUD (9) & Game Over (10); tombol pause disembunyikan saat ronde selesai jadi tidak bertumpuk.
+        var root = NewCanvas("PauseUI", 11);
+        var pause = root.AddComponent<PauseMenuUI>();
+
+        // Tombol pause: badge kuning seukuran badge waktu, pojok kiri atas.
+        var btnRt = NewRect("PauseButton", root.transform);
+        btnRt.anchorMin = btnRt.anchorMax = btnRt.pivot = new Vector2(0f, 1f);
+        btnRt.anchoredPosition = new Vector2(24f, -20f);
+        btnRt.sizeDelta = new Vector2(88f, 88f);
+        var btnImg = btnRt.gameObject.AddComponent<Image>();
+        btnImg.sprite = ui.Badge;
+        btnImg.type = Image.Type.Sliced;
+        btnImg.pixelsPerUnitMultiplier = 1.4f;
+        btnImg.color = Yellow;
+        AddShadow(btnRt, 5f);
+        var btn = btnRt.gameObject.AddComponent<Button>();
+        var colors = btn.colors;
+        colors.pressedColor = new Color(0.82f, 0.82f, 0.82f);
+        colors.fadeDuration = 0.05f;
+        btn.colors = colors;
+        btnRt.gameObject.AddComponent<UIButtonJuice>();
+        var iconRt = NewRect("Icon", btnRt);
+        StretchFull(iconRt);
+        iconRt.offsetMin = new Vector2(18f, 18f);
+        iconRt.offsetMax = new Vector2(-18f, -16f);
+        var iconImg = iconRt.gameObject.AddComponent<Image>();
+        iconImg.sprite = icon;
+        iconImg.preserveAspect = true;
+        iconImg.raycastTarget = false;
+        pause.pauseButton = btn;
+
+        // Menu jeda.
+        var panel = NewRect("Panel", root.transform);
+        StretchFull(panel);
+        pause.panel = panel.gameObject;
+        var dim = NewRect("Dim", panel);
+        StretchFull(dim);
+        dim.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.04f, 0.1f, 0.6f);
+        pause.overlay = dim.gameObject.AddComponent<CanvasGroup>();
+
+        var card = NewRect("Card", panel);
+        card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
+        card.anchoredPosition = new Vector2(0f, -30f);
+        card.sizeDelta = new Vector2(820f, 600f);
+        var cardImg = card.gameObject.AddComponent<Image>();
+        cardImg.sprite = ui.Badge;
+        cardImg.type = Image.Type.Sliced;
+        cardImg.pixelsPerUnitMultiplier = 0.6f;
+        cardImg.color = Cream;
+        AddShadow(card, 10f);
+        pause.card = card;
+
+        var ribbon = Ribbon(card, "PAUSED", Blue, new Vector2(440f, 110f), ui);
+        ribbon.anchoredPosition = new Vector2(0f, 48f);
+
+        var rows = NewRect("Rows", card);
+        rows.anchorMin = Vector2.zero;
+        rows.anchorMax = Vector2.one;
+        rows.offsetMin = new Vector2(60f, 170f);
+        rows.offsetMax = new Vector2(-60f, -90f);
+        var rowLayout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        rowLayout.spacing = 18f;
+        rowLayout.childAlignment = TextAnchor.MiddleCenter;
+        rowLayout.childControlWidth = true;
+        rowLayout.childControlHeight = false;
+        rowLayout.childForceExpandWidth = true;
+        rowLayout.childForceExpandHeight = false;
+        VolumeRow(rows, "MASTER", VolumeSlider.Channel.Master, Yellow, ui);
+        VolumeRow(rows, "MUSIC", VolumeSlider.Channel.Music, Blue, ui);
+        VolumeRow(rows, "SFX", VolumeSlider.Channel.Sfx, Red, ui);
+
+        var buttons = NewRect("Buttons", card);
+        buttons.anchorMin = buttons.anchorMax = new Vector2(0.5f, 0f);
+        buttons.pivot = new Vector2(0.5f, 0f);
+        buttons.anchoredPosition = new Vector2(0f, 44f);
+        buttons.sizeDelta = new Vector2(740f, 96f);
+        var row = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
+        row.spacing = 24f;
+        row.childAlignment = TextAnchor.MiddleCenter;
+        row.childControlWidth = row.childControlHeight = false;
+        row.childForceExpandWidth = row.childForceExpandHeight = false;
+        pause.resumeButton = NewButton(buttons, "RESUME", Yellow, new Vector2(230f, 90f), 42f, ui);
+        pause.restartButton = NewButton(buttons, "RESTART", Blue, new Vector2(230f, 90f), 42f, ui);
+        pause.menuButton = NewButton(buttons, "MAIN MENU", Red, new Vector2(240f, 90f), 40f, ui);
+
+        panel.gameObject.SetActive(false);
+        EditorSceneManager.MarkSceneDirty(root.scene);
+        EditorSceneManager.SaveScene(root.scene);
+        Debug.Log("HudBuilder: Pause UI dibuat.");
+    }
+
+    static Raster DrawPauseIcon()
+    {
+        var r = new Raster(128);
+        var a0 = new Vector2(44, 30); var a1 = new Vector2(44, 98);
+        var b0 = new Vector2(84, 30); var b1 = new Vector2(84, 98);
+        r.Fill(p => Mathf.Min(Capsule(p, a0, a1, 15f), Capsule(p, b0, b1, 15f)) - 7f, Ink);
+        var shade = new Color(0.78f, 0.8f, 0.88f);
+        r.Fill(p => Capsule(p, a0, a1, 15f), shade);
+        r.Fill(p => Capsule(p, b0, b1, 15f), shade);
+        r.Fill(p => Capsule(p, a0 + new Vector2(-2, 3), a1 + new Vector2(-2, 0), 12f), Color.white);
+        r.Fill(p => Capsule(p, b0 + new Vector2(-2, 3), b1 + new Vector2(-2, 0), 12f), Color.white);
+        return r;
+    }
+
     // ------------------------------------------------------------------ Komponen
 
     static Button NewButton(RectTransform parent, string label, Color color, Vector2 size, float fontSize, UiAssets ui)

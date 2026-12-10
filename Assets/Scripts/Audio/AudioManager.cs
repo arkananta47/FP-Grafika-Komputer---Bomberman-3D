@@ -15,6 +15,7 @@ public class AudioManager : MonoBehaviour
     AudioLibrary library;
     AudioSource music, sfx, jingle;
     float musicDuck = 1f;
+    float pauseDuck = 1f;
 
     public static AudioLibrary Library => Instance.library;
 
@@ -73,6 +74,7 @@ public class AudioManager : MonoBehaviour
         if (mode != LoadSceneMode.Single) return;
         jingle.Stop();
         musicDuck = 1f;
+        pauseDuck = 1f;
         ApplyVolumes();
         PlayMusicFor(scene);
     }
@@ -88,7 +90,7 @@ public class AudioManager : MonoBehaviour
 
     void ApplyVolumes()
     {
-        music.volume = GameAudio.Master * GameAudio.Music * musicDuck;
+        music.volume = GameAudio.Master * GameAudio.Music * musicDuck * pauseDuck;
         sfx.volume = GameAudio.Master * GameAudio.Sfx;
         jingle.volume = GameAudio.Master * GameAudio.Sfx;
     }
@@ -124,6 +126,14 @@ public class AudioManager : MonoBehaviour
         }
         musicDuck = target;
         ApplyVolumes();
+    }
+
+    /// <summary>Pelankan musik (mis. saat dijeda). 1 = normal.</summary>
+    public static void SetMusicDuck(float amount)
+    {
+        if (instance == null) return;
+        instance.pauseDuck = Mathf.Clamp01(amount);
+        instance.ApplyVolumes();
     }
 
     public static void Click() => PlaySfx(Library != null ? Library.click : null, 0.8f, 0.03f);
