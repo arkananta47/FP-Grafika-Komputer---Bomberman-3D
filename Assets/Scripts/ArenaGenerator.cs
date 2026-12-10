@@ -18,7 +18,10 @@ public enum CellType
 /// supaya bisa dipakai sistem lain (bom, musuh, spawn player).
 ///
 /// Koordinat grid: x = 0..Width-1 (kiri ke kanan), y = 0..Height-1 (bawah ke atas, sumbu Z dunia).
-/// Baris/kolom terluar adalah tembok permanen. Arena berpusat di posisi GameObject ini.
+/// Baris/kolom terluar adalah tembok permanen (tetap Wall di data grid), tapi tidak dibuat objeknya:
+/// lantai hanya menutup area yang bisa dimainkan, berupa "pulau" tanah (sisi tanah + rumput) yang
+/// dikelilingi air (Custom/ToonWater).
+/// Arena berpusat di posisi GameObject ini.
 /// </summary>
 [DefaultExecutionOrder(-100)] // grid harus siap sebelum script gerak/bom berjalan
 public class ArenaGenerator : MonoBehaviour
@@ -43,12 +46,35 @@ public class ArenaGenerator : MonoBehaviour
 
     [Header("Behaviour")]
     public bool generateOnStart = true;
-    [Min(0.01f)] public float floorThickness = 0.2f;
+    [Tooltip("Tebal balok lantai (unit). Harus lebih dalam dari permukaan air supaya dasarnya tidak terlihat.")]
+    [Min(0.01f)] public float floorThickness = 1.5f;
 
     [Header("Visual")]
     [Tooltip("Skala visual balok bata (anak 'Visual' di prefab Brick). Collider & logika grid tetap 1 petak; alas tetap menempel di lantai.")]
     [Range(0.5f, 1f)] public float brickVisualScale = 0.85f;
     const string BrickVisualName = "Visual";
+    [Tooltip("Tinggi tembok/pilar di dalam arena (bagian dari 1 petak). Balok diturunkan ke dalam lantai, tidak dipipihkan, supaya tekstur tidak gepeng.")]
+    [Range(0.2f, 1f)] public float innerWallHeight = 0.5f;
+
+    [Header("Water")]
+    [Tooltip("Material air di sekeliling arena (shader Custom/ToonWater). Kosong = tanpa air.")]
+    public Material waterMaterial;
+    [Tooltip("Tinggi permukaan air relatif ke permukaan lantai (negatif = di bawah lantai).")]
+    public float waterLevel = -1f;
+    [Tooltip("Lebar air di sekeliling pulau, dalam petak.")]
+    [Min(0.1f)] public float waterWidthCells = 1f;
+    [Tooltip("Tebal badan air di bawah permukaannya (unit); sisi badan air terlihat di tepi luar.")]
+    [Min(0.05f)] public float waterDepth = 0.6f;
+    const string WaterName = "Water";
+
+    [Header("Ground Sides")]
+    [Tooltip("Material sisi tanah pulau (tekstur T_GroundSide, rumput di atas). Kosong = sisi lantai polos.")]
+    public Material groundSideMaterial;
+    [Tooltip("Rasio lebar:tinggi tekstur sisi tanah (T_GroundSide 1024x512 = 2).")]
+    [Min(0.1f)] public float groundSideTextureAspect = 2f;
+    [Tooltip("Seberapa dalam sisi tanah masuk ke bawah permukaan air (unit).")]
+    [Min(0f)] public float groundSideUnderwater = 0.15f;
+    const string GroundSideName = "GroundSides";
 
     // Data grid diratakan (index = y * width + x) supaya ikut diserialisasi di Edit mode.
     [SerializeField, HideInInspector] CellType[] cells;
@@ -68,7 +94,7 @@ public class ArenaGenerator : MonoBehaviour
 
     void Awake()
     {
-        if (!generateOnStart) return;
+        if (!generateOnStart) { ApplyMaterialOverrides(); return; }
         if (randomizeSeedOnPlay) seed = Random.Range(int.MinValue, int.MaxValue);
         Generate();
     }
@@ -137,7 +163,8 @@ public class ArenaGenerator : MonoBehaviour
         {
             var floor = Spawn(floorPrefab, root, "Floor");
             floor.transform.localPosition = new Vector3(0f, -floorThickness * 0.5f, 0f);
-            floor.transform.localScale = new Vector3(gridWidth * cellSize, floorThickness, gridHeight * cellSize);
+            // Hanya area yang bisa dimainkan (tanpa ring tembok luar); tiling M_Floor diset untuk ukuran ini.
+            floor.transform.localScale = new Vector3((gridWidth - 2) * cellSize, floorThickness, (gridHeight - 2) * cellSize);
         }
 
         for (int y = 0; y < gridHeight; y++)
@@ -145,6 +172,7 @@ public class ArenaGenerator : MonoBehaviour
         {
             var c = new Vector2Int(x, y);
             var type = GetCell(c);
+            if (IsBorder(c)) continue; // tembok luar: hanya data grid, visualnya garis batas
             GameObject prefab = type == CellType.Wall ? wallPrefab : type == CellType.Brick ? brickPrefab : null;
             if (prefab == null) continue;
 
@@ -152,7 +180,125 @@ public class ArenaGenerator : MonoBehaviour
             go.transform.position = GridToWorld(c) + Vector3.up * (cellSize * 0.5f);
             go.transform.localScale = Vector3.one * cellSize;
             if (type == CellType.Brick) ApplyBrickVisual(go.transform);
+            else go.transform.position += Vector3.down * (cellSize * (1f - innerWallHeight));
             cellObjects[c] = go;
+        }
+
+        SpawnGroundSides(root);
+        SpawnWater(root);
+        ApplyMaterialOverrides();
+    }
+
+    /// <summary>
+    /// Dinding tanah di 4 sisi lantai: satu mesh, dari permukaan lantai sampai sedikit di bawah air.
+    /// UV u mengikuti keliling (meter / lebar ubin tekstur) supaya tekstur tersambung di sudut, v = 0 (bawah)..1 (atas).
+    /// </summary>
+    void SpawnGroundSides(Transform root)
+    {
+        if (groundSideMaterial == null) return;
+        float hx = (gridWidth - 2) * cellSize * 0.5f + 0.003f; // sedikit di luar sisi balok lantai
+        float hz = (gridHeight - 2) * cellSize * 0.5f + 0.003f;
+        float bottom = Mathf.Min(waterLevel - groundSideUnderwater, -0.01f);
+        float tileWidth = -bottom * groundSideTextureAspect;
+
+        // Keliling berlawanan arah jarum jam dilihat dari atas → muka depan menghadap ke luar.
+        var corners = new[] { new Vector3(-hx, 0f, -hz), new Vector3(hx, 0f, -hz), new Vector3(hx, 0f, hz), new Vector3(-hx, 0f, hz) };
+        var verts = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+        float u = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 a = corners[i], b = corners[(i + 1) % 4];
+            Vector3 dir = (b - a).normalized;
+            var n = new Vector3(dir.z, 0f, -dir.x);
+            float u2 = u + Vector3.Distance(a, b) / tileWidth;
+            int v0 = verts.Count;
+            verts.Add(a); verts.Add(b);
+            verts.Add(a + Vector3.up * bottom); verts.Add(b + Vector3.up * bottom);
+            uvs.Add(new Vector2(u, 1f)); uvs.Add(new Vector2(u2, 1f));
+            uvs.Add(new Vector2(u, 0f)); uvs.Add(new Vector2(u2, 0f));
+            for (int k = 0; k < 4; k++) normals.Add(n);
+            tris.AddRange(new[] { v0, v0 + 1, v0 + 3, v0, v0 + 3, v0 + 2 });
+            u = u2;
+        }
+
+        var mesh = new Mesh { name = "GroundSidesMesh" };
+        mesh.SetVertices(verts);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
+
+        var go = new GameObject(GroundSideName);
+        go.transform.SetParent(root, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterial = groundSideMaterial;
+    }
+
+    void SpawnWater(Transform root)
+    {
+        if (waterMaterial == null) return;
+        // Badan air = kubus selebar area main + waterWidthCells petak di tiap sisi. Bagian atasnya yang tertutup
+        // pulau tidak terlihat; sisi luarnya digambar shader sebagai badan air.
+        var go = new GameObject(WaterName);
+        go.transform.SetParent(root, false);
+        go.transform.localPosition = new Vector3(0f, waterLevel - waterDepth * 0.5f, 0f);
+        float extra = 2f * waterWidthCells * cellSize;
+        go.transform.localScale = new Vector3((gridWidth - 2) * cellSize + extra, waterDepth, (gridHeight - 2) * cellSize + extra);
+        go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = waterMaterial;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    /// <summary>
+    /// Tiling lantai + beri tahu shader air letak tepi arena (untuk busa). Lewat MaterialPropertyBlock supaya aset material
+    /// tidak berubah; property block tidak tersimpan di scene, jadi dipanggil ulang di Awake/OnValidate.
+    /// </summary>
+    void ApplyMaterialOverrides()
+    {
+        ApplyFloorTiling();
+        int w = HasGrid ? gridWidth : width;
+        int h = HasGrid ? gridHeight : height;
+        var rect = new Vector4(transform.position.x, transform.position.z,
+                               (w - 2) * cellSize * 0.5f, (h - 2) * cellSize * 0.5f);
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var container = transform.GetChild(i);
+            if (container.name != RootName) continue;
+            var water = container.Find(WaterName);
+            if (water == null || !water.TryGetComponent(out MeshRenderer mr)) continue;
+            var block = new MaterialPropertyBlock();
+            mr.GetPropertyBlock(block);
+            block.SetVector(ArenaRectId, rect);
+            mr.SetPropertyBlock(block);
+        }
+    }
+
+    static readonly int ArenaRectId = Shader.PropertyToID("_ArenaRect");
+    static readonly int BaseMapStId = Shader.PropertyToID("_BaseMap_ST");
+
+    /// <summary>
+    /// Tekstur lantai (T_Grass = 2x2 kotak) diulang tepat 1 kali per petak: tiap petak berisi 2 hijau tua + 2 hijau muda.
+    /// Lewat property block (tidak mengubah M_Floor), jadi ikut ukuran arena berapa pun.
+    /// </summary>
+    void ApplyFloorTiling()
+    {
+        int w = HasGrid ? gridWidth : width;
+        int h = HasGrid ? gridHeight : height;
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var container = transform.GetChild(i);
+            if (container.name != RootName) continue;
+            var floor = container.Find("Floor");
+            if (floor == null || !floor.TryGetComponent(out MeshRenderer mr)) continue;
+            var block = new MaterialPropertyBlock();
+            mr.GetPropertyBlock(block);
+            block.SetVector(BaseMapStId, new Vector4(w - 2, h - 2, 0f, 0f));
+            mr.SetPropertyBlock(block);
         }
     }
 
@@ -169,6 +315,7 @@ public class ArenaGenerator : MonoBehaviour
     {
         // Perubahan brickVisualScale di Inspector langsung terlihat pada bata yang sudah ada.
         if (!gameObject.scene.IsValid()) return; // abaikan aset prefab
+        ApplyMaterialOverrides();
         for (int i = 0; i < transform.childCount; i++)
         {
             var container = transform.GetChild(i);

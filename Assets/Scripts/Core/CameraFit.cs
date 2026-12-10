@@ -2,7 +2,12 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Membingkai arena sebesar mungkin di layar dengan kamera perspective yang miring (pitch), tanpa yaw/roll.
+/// Kamera arena, dua mode:
+/// - Follow (followPlayer = true): kamera dekat dan mengunci karakter di tengah layar. Opsional: smoothing
+///   (followSmoothTime) dan pembatasan ke tepi arena (clampToArena).
+/// - Fit (followPlayer = false): membingkai seluruh arena, seperti dijelaskan di bawah.
+///
+/// Mode Fit: membingkai arena sebesar mungkin di layar dengan kamera perspective yang miring (pitch), tanpa yaw/roll.
 ///
 /// Cara kerja: kotak arena (lebar x panjang grid, dari dasar lantai sampai tinggi tembok/karakter) punya 8 titik sudut.
 /// Dengan rotasi kamera tetap, posisi kamera = pusatArena + a*right + b*up - d*forward. Untuk tiap titik,
@@ -31,7 +36,24 @@ public class CameraFit : MonoBehaviour
     [Tooltip("Bagian atas layar yang dikosongkan untuk HUD (0.12 = 12% tinggi layar). Arena dipusatkan di sisa layar.")]
     [Range(0f, 0.4f)] public float topInset = 0f;
 
+    [Header("Follow")]
+    [Tooltip("Kamera mengikuti karakter. Mati = membingkai seluruh arena.")]
+    public bool followPlayer = true;
+    [Tooltip("Karakter yang diikuti. Kosong = dicari otomatis (PlayerInputController).")]
+    public Transform followTarget;
+    [Tooltip("Jarak kamera ke karakter di sepanjang arah pandang (unit). Makin kecil makin dekat.")]
+    [Min(1f)] public float followDistance = 11f;
+    [Tooltip("Waktu kamera menyusul karakter (detik). 0 = langsung menempel.")]
+    [Min(0f)] public float followSmoothTime = 0f;
+    [Tooltip("Batasi titik fokus supaya pandangan tidak keluar jauh dari arena.")]
+    public bool clampToArena = false;
+    [Tooltip("Ruang ekstra di luar tepi arena yang boleh terlihat saat clamp (unit).")]
+    [Min(0f)] public float clampPadding = 0.5f;
+
     Camera cam;
+    Vector3 focus;
+    Vector3 focusVelocity;
+    bool hasFocus;
 
     void OnEnable()
     {
@@ -50,7 +72,17 @@ public class CameraFit : MonoBehaviour
         if (isActiveAndEnabled) Fit();
     }
 
-    void LateUpdate() => Fit();
+    void LateUpdate()
+    {
+        // Titik fokus hanya dimajukan di sini (sekali per frame); callback render cuma menerapkan pose.
+        if (followPlayer && Application.isPlaying && TryGetFollowGoal(out Vector3 goal))
+        {
+            if (!hasFocus || followSmoothTime <= 0f) { focus = goal; focusVelocity = Vector3.zero; }
+            else focus = Vector3.SmoothDamp(focus, goal, ref focusVelocity, followSmoothTime);
+            hasFocus = true;
+        }
+        Fit();
+    }
 
     // Dipanggil tepat sebelum kamera ini dirender: menangkap perubahan aspect (resize Game view) di Edit mode.
     void OnBeginCameraRendering(ScriptableRenderContext context, Camera renderingCamera)
@@ -67,6 +99,21 @@ public class CameraFit : MonoBehaviour
 
         float aspect = cam.aspect;
         if (aspect <= 0f || float.IsNaN(aspect)) return;
+
+        if (followPlayer)
+        {
+            // Edit mode / frame pertama: langsung di posisi karakter tanpa smoothing.
+            if (!Application.isPlaying || !hasFocus)
+            {
+                if (!TryGetFollowGoal(out Vector3 goal)) return;
+                focus = goal;
+                focusVelocity = Vector3.zero;
+                hasFocus = Application.isPlaying;
+            }
+            Quaternion followRot = Quaternion.Euler(pitch, 0f, 0f);
+            Apply(focus - followRot * Vector3.forward * followDistance, followRot);
+            return;
+        }
 
         int w = arena.HasGrid ? arena.Width : arena.width;
         int h = arena.HasGrid ? arena.Height : arena.height;
@@ -114,6 +161,13 @@ public class CameraFit : MonoBehaviour
         float offsetRight = CenterOffset(halfX, yMin, yMax, halfZ, right, forward, distance, kH, kH);
         float offsetUp = CenterOffset(halfX, yMin, yMax, halfZ, up, forward, distance, kTop, kBottom);
         Vector3 position = center + right * offsetRight + up * offsetUp - forward * distance;
+        Apply(position, rot);
+    }
+
+    void Apply(Vector3 position, Quaternion rot)
+    {
+        Vector3 right = rot * Vector3.right;
+        Vector3 up = rot * Vector3.up;
 
         // Getaran kamera (CameraShake) ditambahkan di sini, di atas hasil fit, supaya tidak saling menimpa.
         if (Application.isPlaying && TryGetComponent(out CameraShake shake))
@@ -129,6 +183,54 @@ public class CameraFit : MonoBehaviour
         cam.orthographic = false;
         cam.fieldOfView = fieldOfView;
         transform.SetPositionAndRotation(position, rot);
+    }
+
+    /// <summary>
+    /// Titik fokus yang dituju: posisi karakter di lantai, dibatasi agar pandangan tetap di dalam arena.
+    /// </summary>
+    bool TryGetFollowGoal(out Vector3 goal)
+    {
+        goal = Vector3.zero;
+        if (followTarget == null)
+        {
+            var player = FindAnyObjectByType<PlayerInputController>();
+            if (player != null) followTarget = player.transform;
+        }
+        if (followTarget == null) return false;
+
+        Vector3 center = arena.transform.position;
+        goal = new Vector3(followTarget.position.x, center.y, followTarget.position.z);
+        if (!clampToArena) return true;
+
+        int w = arena.HasGrid ? arena.Width : arena.width;
+        int h = arena.HasGrid ? arena.Height : arena.height;
+        float halfX = w * arena.CellSize * 0.5f + clampPadding;
+        float halfZ = h * arena.CellSize * 0.5f + clampPadding;
+
+        float tanV = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float p = pitch * Mathf.Deg2Rad;
+        float halfFov = fieldOfView * 0.5f * Mathf.Deg2Rad;
+        float camHeight = followDistance * Mathf.Sin(p);
+        float camBack = followDistance * Mathf.Cos(p);
+
+        // Lebar terlihat di lantai pada kedalaman titik fokus.
+        float visX = followDistance * tanV * cam.aspect;
+        // Jarak (sumbu Z) dari fokus ke tepi bawah / atas layar di lantai.
+        float nearZ = camHeight / Mathf.Tan(p + halfFov) - camBack;            // negatif: di depan kamera, dekat
+        float topAngle = p - halfFov;
+        float farZ = topAngle > 0.01f ? camHeight / Mathf.Tan(topAngle) - camBack : float.PositiveInfinity;
+
+        goal.x = ClampSpan(goal.x, center.x - halfX + visX, center.x + halfX - visX);
+        goal.z = ClampSpan(goal.z, center.z - halfZ - nearZ, center.z + halfZ - farZ);
+        return true;
+    }
+
+    /// <summary>Clamp ke [min, max]; jika pandangan lebih lebar dari arena (min > max), pakai tengah kedua batas.</summary>
+    static float ClampSpan(float v, float min, float max)
+    {
+        if (float.IsInfinity(max) || float.IsNaN(max)) return Mathf.Max(v, min);
+        if (min > max) return (min + max) * 0.5f;
+        return Mathf.Clamp(v, min, max);
     }
 
     /// <summary>
