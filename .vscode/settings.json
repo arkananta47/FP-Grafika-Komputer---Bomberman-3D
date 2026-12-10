@@ -60,13 +60,13 @@
         "*.asset": "yaml",
         "*.meta": "yaml",
         "*.prefab": "yaml",
-        "*.unity": "yaml",
+        "*.unity": "yaml"
     },
     "explorer.fileNesting.enabled": true,
     "explorer.fileNesting.patterns": {
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "FP Grafika Komputer - Bomberman 3D.slnx",
+    "dotnet.defaultSolution": "FP-Grafika-Komputer---Bomberman-3D.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }
