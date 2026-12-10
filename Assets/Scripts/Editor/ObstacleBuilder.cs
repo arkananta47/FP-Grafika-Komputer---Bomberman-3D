@@ -44,7 +44,7 @@ public static class ObstacleBuilder
 
         // Gundukan tanah di setiap obstacle: menandai petak yang terisi dengan jelas dari kamera atas.
         var mound = SaveMesh("Soil_Mound", Frustum(9, 0.47f, 0.36f, -0.52f, -0.43f, 5, 0.015f));
-        // Versi kecil untuk jamur & semak (alasnya lebih ramping, cukup sedikit tanah di sekelilingnya).
+        // Versi kecil untuk semak (alasnya lebih ramping, cukup sedikit tanah di sekelilingnya).
         var moundSmall = SaveMesh("Soil_Mound_Small", Frustum(9, 0.33f, 0.25f, -0.52f, -0.44f, 6, 0.012f));
         var puff = SaveMesh("Leaf_Puff", Ball(1f, new Vector3(1f, 0.9f, 1f)));   // diskalakan per bagian
 
@@ -54,7 +54,9 @@ public static class ObstacleBuilder
         var stemCream = Mat("M_MushroomStem", new Color(0.95f, 0.88f, 0.74f), 0.15f);
         var mushroomDebris = BuildDebris("Assets/Prefabs/VFX/MushroomDebris.prefab", "MushroomDebris",
                                          SaveMesh("Mushroom_Chip", Blob(0.5f, new Vector3(1f, 0.5f, 1f), 0.08f, 61)), capRed);
-        var stem = SaveMesh("Mushroom_Stem", Frustum(12, 0.17f, 0.13f, -0.45f, 0.02f, 13));
+        // Tanah tipis sedikit saja di sekeliling batang jamur.
+        var moundTiny = SaveMesh("Soil_Mound_Tiny", Frustum(10, 0.25f, 0.2f, -0.52f, -0.475f, 7, 0.008f));
+        var stem = SaveMesh("Mushroom_Stem", Frustum(12, 0.18f, 0.13f, -0.5f, 0.02f, 13)); // alas langsung di rumput
         const float capRadius = 0.44f, capSquash = 0.58f;
         const float capCut = -0.06f; // bawah tudung dipotong rata di ketinggian ini (relatif pusat tudung)
         var cap = SaveMesh("Mushroom_Cap", FlatBottom(Ball(capRadius, new Vector3(1f, capSquash, 1f)), capCut));
@@ -65,7 +67,7 @@ public static class ObstacleBuilder
         var capCenter = new Vector3(0f, 0.08f, 0f);
         var mushroom = NewObstacle("Obstacle_Mushroom", mushroomDebris != null ? mushroomDebris.GetComponent<PooledEffect>() : null, v =>
         {
-            Part(v, "Mound", moundSmall, soil, Vector3.zero, 1f);
+            Part(v, "Mound", moundTiny, soil, Vector3.zero, 1f);
             Part(v, "Stem", stem, stemCream, Vector3.zero, 1f);
             Part(v, "Cap", cap, capRed, capCenter, 1f);
             Part(v, "Gills", gills, gillCream, capCenter, 1f);
