@@ -32,6 +32,9 @@ public class BombPlacer : MonoBehaviour
     /// </summary>
     public event Action<BombPlacer> StatsChanged;
 
+    /// <summary>Dipanggil setiap kali karakter mana pun berhasil menaruh bom (untuk suara/efek).</summary>
+    public static event Action<BombPlacer, Bomb> AnyBombPlaced;
+
     /// <summary>Panggil setelah mengubah maxBombs / bombRange dari luar (mis. power-up).</summary>
     public void NotifyStatsChanged() => StatsChanged?.Invoke(this);
 
@@ -55,6 +58,7 @@ public class BombPlacer : MonoBehaviour
         bomb.Init(arena, cell, bombRange, fuseTime, this);
         activeBombs.Add(bomb);
         NotifyStatsChanged();
+        AnyBombPlaced?.Invoke(this, bomb);
         return true;
     }
 

@@ -16,7 +16,7 @@ using UnityEngine.UI;
 /// Potret dirender dari prefab karakter (Player.prefab / Enemy.prefab) dengan kamera sementara.
 /// Menu: Tools → Bomberman → Build HUD. Menjalankan ulang MENIMPA ikon & mengganti objek HUD di scene.
 /// </summary>
-public static class HudBuilder
+public static partial class HudBuilder
 {
     const string Dir = "Assets/UI/HUD";
     const string PanelPath = Dir + "/UI_Panel.png";
