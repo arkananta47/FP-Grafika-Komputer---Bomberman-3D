@@ -6,7 +6,7 @@ using UnityEngine;
 /// - Pilihan 2 & 3 menit: semua karakter hidup mendapat speed boost saat sisa waktu 1 menit.
 /// - Pilihan 5 menit: semua karakter hidup mendapat speed boost saat sisa waktu 2 menit.
 /// - Jika mencapai 00:00 dan masih ada lebih dari 1 karakter hidup, masuk Overtime (minus countdown up)
-///   dan arena menyempit 1 blok per menit (maksimal 4 blok / 4 menit).
+///   dan arena menyempit 1 blok per menit (maksimal 2 blok / 2 menit).
 /// </summary>
 public class GameTimerHUD : MonoBehaviour
 {
@@ -26,7 +26,7 @@ public class GameTimerHUD : MonoBehaviour
     [Tooltip("Interval penyempitan arena saat overtime (detik).")]
     [Min(1f)] public float shrinkInterval = 60f;
     [Tooltip("Batas maksimum lapis penyempitan arena.")]
-    [Min(1)] public int maxShrinkLayers = 4;
+    [Min(1)] public int maxShrinkLayers = 2;
     [Tooltip("Mulai tampilkan peringatan visual sebelum arena menyempit (detik).")]
     [Min(0f)] public float shrinkWarningLeadTime = 5f;
 

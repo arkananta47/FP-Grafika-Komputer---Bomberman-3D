@@ -93,7 +93,7 @@ public class ArenaGenerator : MonoBehaviour
     public int Height => gridHeight;
     public float CellSize => cellSize;
     public int ShrinkLevel { get; private set; }
-    public int MaxShrinkLayers => Mathf.Min(4, Mathf.Max(0, ((HasGrid ? Mathf.Min(gridWidth, gridHeight) : Mathf.Min(width, height)) - 3) / 2));
+    public int MaxShrinkLayers => Mathf.Min(2, Mathf.Max(0, ((HasGrid ? Mathf.Min(gridWidth, gridHeight) : Mathf.Min(width, height)) - 3) / 2));
     public bool CanShrink => HasGrid && ShrinkLevel < MaxShrinkLayers;
     public float ShrinkWarningTimeLeft { get; private set; } = -1f;
     public bool HasShrinkWarning => ShrinkWarningTimeLeft >= 0f && CanShrink;
@@ -461,7 +461,7 @@ public class ArenaGenerator : MonoBehaviour
         if (warningOverlay != null) warningOverlay.SetActive(false);
     }
 
-    /// <summary>Menyempitkan area permainan sebanyak 1 blok dari tiap sisi (maksimal 4 lapis).</summary>
+    /// <summary>Menyempitkan area permainan sebanyak 1 blok dari tiap sisi (maksimal 2 lapis).</summary>
     public bool ShrinkArena()
     {
         if (!CanShrink) return false;
