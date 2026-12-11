@@ -6604,11 +6604,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameTimerHUD
   timeText: {fileID: 1503808559}
   badge: {fileID: 1737168830}
-  countDown: 0
+  countDown: 1
   roundDuration: 180
   stopOnPlayerDeath: 1
+  shrinkInterval: 60
+  maxShrinkLayers: 4
+  shrinkWarningLeadTime: 5
   normalColor: {r: 1, g: 1, b: 1, a: 1}
   warningColor: {r: 1, g: 0.32, b: 0.25, a: 1}
+  speedNoticeColor: {r: 0.35, g: 0.9, b: 1, a: 1}
   warningTime: 10
   tickScale: 1.08
   warningTickScale: 1.22

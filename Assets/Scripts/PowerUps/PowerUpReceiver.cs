@@ -30,10 +30,12 @@ public class PowerUpReceiver : MonoBehaviour
 
     float baseSpeedMultiplier = 1f;
     float speedTimer;
+    bool permanentSpeedBoost;
 
     public float SpeedBoostRemaining => speedTimer;
     public float SpeedBoostDuration => speedBoostDuration;
-    public bool SpeedBoostActive => speedTimer > 0f;
+    public bool HasPermanentSpeedBoost => permanentSpeedBoost;
+    public bool SpeedBoostActive => speedTimer > 0f || permanentSpeedBoost;
     public event Action<PowerUpType> PickedUp;
     /// <summary>true saat speed boost mulai / diulang, false saat habis. Hanya pemberitahuan (untuk UI).</summary>
     public event Action<bool> SpeedBoostChanged;
@@ -43,6 +45,16 @@ public class PowerUpReceiver : MonoBehaviour
         if (bombPlacer == null) bombPlacer = GetComponent<BombPlacer>();
         if (mover == null) mover = GetComponent<GridMover>();
         if (mover != null) baseSpeedMultiplier = mover.speedMultiplier;
+    }
+
+    /// <summary>Aktifkan speed boost permanen hingga akhir ronde (dipicu oleh timer).</summary>
+    public void GrantPermanentSpeedBoost()
+    {
+        if (permanentSpeedBoost) return;
+        permanentSpeedBoost = true;
+        baseSpeedMultiplier = Mathf.Max(baseSpeedMultiplier, speedMultiplier);
+        if (mover != null) mover.speedMultiplier = Mathf.Max(mover.speedMultiplier, baseSpeedMultiplier);
+        SpeedBoostChanged?.Invoke(true);
     }
 
     public void Apply(PowerUpType type)

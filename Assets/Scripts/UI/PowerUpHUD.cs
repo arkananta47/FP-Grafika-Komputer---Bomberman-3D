@@ -111,16 +111,19 @@ public class PowerUpHUD : MonoBehaviour
 
     void RefreshSpeed()
     {
-        bool active = receiver != null && receiver.SpeedBoostActive;
-        float remaining = active ? receiver.SpeedBoostRemaining : 0f;
+        bool timed = receiver != null && receiver.SpeedBoostRemaining > 0f;
+        bool perm = receiver != null && receiver.HasPermanentSpeedBoost;
+        bool active = timed || perm;
+        float remaining = timed ? receiver.SpeedBoostRemaining : 0f;
         float duration = receiver != null ? Mathf.Max(0.01f, receiver.SpeedBoostDuration) : 1f;
 
-        if (speedText != null) speedText.text = active ? Mathf.CeilToInt(remaining).ToString() : speedInactiveText;
+        if (speedText != null)
+            speedText.text = timed ? Mathf.CeilToInt(remaining).ToString() : perm ? "ON" : speedInactiveText;
 
         if (speedPie != null)
         {
-            speedPie.fillAmount = active ? Mathf.Clamp01(remaining / duration) : 0f;
-            speedPie.color = active && remaining <= blinkWarningTime ? speedPieWarningColor : speedPieColor;
+            speedPie.fillAmount = timed ? Mathf.Clamp01(remaining / duration) : perm ? 1f : 0f;
+            speedPie.color = timed && !perm && remaining <= blinkWarningTime ? speedPieWarningColor : speedPieColor;
             speedPie.enabled = active;
         }
 
@@ -128,7 +131,7 @@ public class PowerUpHUD : MonoBehaviour
         {
             float alpha = 1f;
             if (!active) alpha = inactiveAlpha;
-            else if (remaining <= blinkWarningTime)
+            else if (timed && !perm && remaining <= blinkWarningTime)
             {
                 // Kedip halus (cosinus) antara 1 dan blinkMinAlpha.
                 float wave = 0.5f + 0.5f * Mathf.Cos(Time.time * blinkRate * Mathf.PI * 2f);

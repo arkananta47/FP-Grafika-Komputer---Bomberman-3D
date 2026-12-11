@@ -263,43 +263,20 @@ public static partial class HudBuilder
         menu.settingsButton = NewButton(main, "SETTINGS", Blue, new Vector2(380f, 96f), 50f, ui);
 
         // Panel Settings.
-        var settings = NewRect("SettingsPanel", root.transform);
-        settings.anchorMin = settings.anchorMax = new Vector2(0.5f, 0.5f);
-        settings.anchoredPosition = new Vector2(0f, -70f);
-        settings.sizeDelta = new Vector2(820f, 560f);
-        menu.settingsPanel = settings.gameObject.AddComponent<CanvasGroup>();
-        var card = settings.gameObject.AddComponent<Image>();
-        card.sprite = ui.Badge;
-        card.type = Image.Type.Sliced;
-        card.pixelsPerUnitMultiplier = 0.6f;
-        card.color = Cream;
-        AddShadow(settings, 8f);
+        var (settingsRows, settingsBack) = BuildCardPanel(
+            root.transform, "SettingsPanel", "SETTINGS", Blue, 460f, true, out menu.settingsPanel, ui);
+        menu.backButton = settingsBack;
+        VolumeRow(settingsRows, "MASTER", VolumeSlider.Channel.Master, Yellow, ui);
+        VolumeRow(settingsRows, "MUSIC", VolumeSlider.Channel.Music, Blue, ui);
+        VolumeRow(settingsRows, "SFX", VolumeSlider.Channel.Sfx, Red, ui);
 
-        var header = Ribbon(settings, "SETTINGS", Blue, new Vector2(460f, 104f), ui);
-        header.anchoredPosition = new Vector2(0f, 46f);
-
-        var rows = NewRect("Rows", settings);
-        rows.anchorMin = new Vector2(0f, 0f);
-        rows.anchorMax = new Vector2(1f, 1f);
-        rows.offsetMin = new Vector2(60f, 150f);
-        rows.offsetMax = new Vector2(-60f, -90f);
-        var rowLayout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-        rowLayout.spacing = 22f;
-        rowLayout.childAlignment = TextAnchor.MiddleCenter;
-        rowLayout.childControlWidth = true;
-        rowLayout.childControlHeight = false;
-        rowLayout.childForceExpandWidth = true;
-        rowLayout.childForceExpandHeight = false;
-        VolumeRow(rows, "MASTER", VolumeSlider.Channel.Master, Yellow, ui);
-        VolumeRow(rows, "MUSIC", VolumeSlider.Channel.Music, Blue, ui);
-        VolumeRow(rows, "SFX", VolumeSlider.Channel.Sfx, Red, ui);
-
-        var back = NewButton(settings, "BACK", Yellow, new Vector2(280f, 90f), 48f, ui);
-        var backRt = (RectTransform)back.transform;
-        backRt.anchorMin = backRt.anchorMax = new Vector2(0.5f, 0f);
-        backRt.pivot = new Vector2(0.5f, 0.5f);
-        backRt.anchoredPosition = new Vector2(0f, 74f);
-        menu.backButton = back;
+        // Panel pilihan durasi pertandingan (2, 3, 5 menit).
+        var (timeRows, timeBack) = BuildCardPanel(
+            root.transform, "TimePanel", "MATCH TIME", Yellow, 520f, false, out menu.timePanel, ui);
+        menu.timeBackButton = timeBack;
+        menu.twoMinutesButton = NewButton(timeRows, "2 MINUTES", Yellow, new Vector2(400f, 84f), 44f, ui);
+        menu.threeMinutesButton = NewButton(timeRows, "3 MINUTES", Blue, new Vector2(400f, 84f), 44f, ui);
+        menu.fiveMinutesButton = NewButton(timeRows, "5 MINUTES", Red, new Vector2(400f, 84f), 44f, ui);
 
         // Fade hitam (paling atas).
         var fade = NewRect("Fade", root.transform);
@@ -309,6 +286,46 @@ public static partial class HudBuilder
         menu.fade = fade.gameObject.AddComponent<CanvasGroup>();
         menu.fade.alpha = 0f;
         menu.fade.blocksRaycasts = false;
+    }
+
+    static (RectTransform rows, Button back) BuildCardPanel(
+        Transform parent, string name, string title, Color ribbonColor, float ribbonWidth,
+        bool stretchRows, out CanvasGroup group, UiAssets ui)
+    {
+        var panel = NewRect(name, parent);
+        panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
+        panel.anchoredPosition = new Vector2(0f, -70f);
+        panel.sizeDelta = new Vector2(820f, 560f);
+        group = panel.gameObject.AddComponent<CanvasGroup>();
+        var card = panel.gameObject.AddComponent<Image>();
+        card.sprite = ui.Badge;
+        card.type = Image.Type.Sliced;
+        card.pixelsPerUnitMultiplier = 0.6f;
+        card.color = Cream;
+        AddShadow(panel, 8f);
+
+        var header = Ribbon(panel, title, ribbonColor, new Vector2(ribbonWidth, 104f), ui);
+        header.anchoredPosition = new Vector2(0f, 46f);
+
+        var rows = NewRect("Rows", panel);
+        rows.anchorMin = Vector2.zero;
+        rows.anchorMax = Vector2.one;
+        rows.offsetMin = new Vector2(60f, 150f);
+        rows.offsetMax = new Vector2(-60f, -90f);
+        var rowLayout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        rowLayout.spacing = stretchRows ? 22f : 18f;
+        rowLayout.childAlignment = TextAnchor.MiddleCenter;
+        rowLayout.childControlWidth = stretchRows;
+        rowLayout.childControlHeight = false;
+        rowLayout.childForceExpandWidth = stretchRows;
+        rowLayout.childForceExpandHeight = false;
+
+        var back = NewButton(panel, "BACK", Yellow, new Vector2(280f, 90f), 48f, ui);
+        var backRt = (RectTransform)back.transform;
+        backRt.anchorMin = backRt.anchorMax = new Vector2(0.5f, 0f);
+        backRt.pivot = new Vector2(0.5f, 0.5f);
+        backRt.anchoredPosition = new Vector2(0f, 74f);
+        return (rows, back);
     }
 
     static void VolumeRow(RectTransform parent, string label, VolumeSlider.Channel channel, Color fill, UiAssets ui)

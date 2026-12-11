@@ -282,6 +282,7 @@ public static partial class HudBuilder
         var timer = root.gameObject.AddComponent<GameTimerHUD>();
         timer.timeText = text;
         timer.badge = badge;
+        timer.countDown = true;
     }
 
     static void Stretch(RectTransform rt, float inset)

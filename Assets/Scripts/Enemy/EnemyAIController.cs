@@ -323,6 +323,13 @@ public class EnemyAIController : MonoBehaviour
 
         foreach (var e in Explosion.All)
             if (e != null) Mark(e.Cell, 0f, e.TimeLeft);
+
+        if (arena != null && arena.HasShrinkWarning)
+        {
+            float warnTime = arena.ShrinkWarningTimeLeft;
+            foreach (var c in arena.GetShrinkRingCells(arena.ShrinkLevel + 1))
+                Mark(c, warnTime, 999f);
+        }
     }
 
     bool BlastReaches(BombInfo b, Vector2Int target)

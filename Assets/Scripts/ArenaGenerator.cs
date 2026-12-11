@@ -92,6 +92,18 @@ public class ArenaGenerator : MonoBehaviour
     public int Width => gridWidth;
     public int Height => gridHeight;
     public float CellSize => cellSize;
+    public int ShrinkLevel { get; private set; }
+    public int MaxShrinkLayers => Mathf.Min(4, Mathf.Max(0, ((HasGrid ? Mathf.Min(gridWidth, gridHeight) : Mathf.Min(width, height)) - 3) / 2));
+    public bool CanShrink => HasGrid && ShrinkLevel < MaxShrinkLayers;
+    public float ShrinkWarningTimeLeft { get; private set; } = -1f;
+    public bool HasShrinkWarning => ShrinkWarningTimeLeft >= 0f && CanShrink;
+
+    int ActiveWidth => Mathf.Max(1, (HasGrid ? gridWidth : width) - 2 - 2 * ShrinkLevel);
+    int ActiveHeight => Mathf.Max(1, (HasGrid ? gridHeight : height) - 2 - 2 * ShrinkLevel);
+
+    GameObject warningOverlay;
+    Material warningMaterial;
+    int warningRingBuilt = -1;
 
     /// <summary>Dipanggil setiap kali bata hancur (mis. untuk menjatuhkan power-up).</summary>
     public event System.Action<Vector2Int> BrickDestroyed;
@@ -134,11 +146,15 @@ public class ArenaGenerator : MonoBehaviour
         }
         cellObjects.Clear();
         blockers.Clear();
+        ShrinkLevel = 0;
+        ClearShrinkWarning();
         MarkDirty();
     }
 
     void BuildGridData()
     {
+        ShrinkLevel = 0;
+        ClearShrinkWarning();
         gridWidth = width;
         gridHeight = height;
         cells = new CellType[gridWidth * gridHeight];
@@ -168,7 +184,7 @@ public class ArenaGenerator : MonoBehaviour
             var floor = Spawn(floorPrefab, root, "Floor");
             floor.transform.localPosition = new Vector3(0f, -floorThickness * 0.5f, 0f);
             // Hanya area yang bisa dimainkan (tanpa ring tembok luar); tiling M_Floor diset untuk ukuran ini.
-            floor.transform.localScale = new Vector3((gridWidth - 2) * cellSize, floorThickness, (gridHeight - 2) * cellSize);
+            floor.transform.localScale = new Vector3(ActiveWidth * cellSize, floorThickness, ActiveHeight * cellSize);
         }
 
         for (int y = 0; y < gridHeight; y++)
@@ -198,7 +214,7 @@ public class ArenaGenerator : MonoBehaviour
             cellObjects[c] = go;
         }
 
-        SpawnGroundSides(root);
+        SpawnGroundSides(root, ActiveWidth, ActiveHeight);
         SpawnWater(root);
         ApplyMaterialOverrides();
     }
@@ -207,11 +223,11 @@ public class ArenaGenerator : MonoBehaviour
     /// Dinding tanah di 4 sisi lantai: satu mesh, dari permukaan lantai sampai sedikit di bawah air.
     /// UV u mengikuti keliling (meter / lebar ubin tekstur) supaya tekstur tersambung di sudut, v = 0 (bawah)..1 (atas).
     /// </summary>
-    void SpawnGroundSides(Transform root)
+    void SpawnGroundSides(Transform root, int areaWidth, int areaHeight)
     {
         if (groundSideMaterial == null) return;
-        float hx = (gridWidth - 2) * cellSize * 0.5f + 0.003f; // sedikit di luar sisi balok lantai
-        float hz = (gridHeight - 2) * cellSize * 0.5f + 0.003f;
+        float hx = areaWidth * cellSize * 0.5f + 0.003f; // sedikit di luar sisi balok lantai
+        float hz = areaHeight * cellSize * 0.5f + 0.003f;
         float bottom = Mathf.Min(waterLevel - groundSideUnderwater, -0.01f);
         float tileWidth = -bottom * groundSideTextureAspect;
 
@@ -275,10 +291,8 @@ public class ArenaGenerator : MonoBehaviour
     void ApplyMaterialOverrides()
     {
         ApplyFloorTiling();
-        int w = HasGrid ? gridWidth : width;
-        int h = HasGrid ? gridHeight : height;
         var rect = new Vector4(transform.position.x, transform.position.z,
-                               (w - 2) * cellSize * 0.5f, (h - 2) * cellSize * 0.5f);
+                               ActiveWidth * cellSize * 0.5f, ActiveHeight * cellSize * 0.5f);
         for (int i = 0; i < transform.childCount; i++)
         {
             var container = transform.GetChild(i);
@@ -301,8 +315,8 @@ public class ArenaGenerator : MonoBehaviour
     /// </summary>
     void ApplyFloorTiling()
     {
-        int w = HasGrid ? gridWidth : width;
-        int h = HasGrid ? gridHeight : height;
+        int w = ActiveWidth;
+        int h = ActiveHeight;
         for (int i = 0; i < transform.childCount; i++)
         {
             var container = transform.GetChild(i);
@@ -311,7 +325,7 @@ public class ArenaGenerator : MonoBehaviour
             if (floor == null || !floor.TryGetComponent(out MeshRenderer mr)) continue;
             var block = new MaterialPropertyBlock();
             mr.GetPropertyBlock(block);
-            block.SetVector(BaseMapStId, new Vector4(w - 2, h - 2, 0f, 0f));
+            block.SetVector(BaseMapStId, new Vector4(w, h, 0f, 0f));
             mr.SetPropertyBlock(block);
         }
     }
@@ -383,6 +397,191 @@ public class ArenaGenerator : MonoBehaviour
     public bool HasGrid => cells != null && cells.Length == gridWidth * gridHeight && cells.Length > 0;
 
     public bool IsInside(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < gridWidth && c.y < gridHeight;
+
+    public bool IsInActiveBounds(Vector2Int c)
+    {
+        int minX = 1 + ShrinkLevel;
+        int maxX = gridWidth - 2 - ShrinkLevel;
+        int minY = 1 + ShrinkLevel;
+        int maxY = gridHeight - 2 - ShrinkLevel;
+        return c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY;
+    }
+
+    public bool IsOnShrinkRing(Vector2Int c, int ringIndex)
+    {
+        if (!HasGrid || ringIndex < 1) return false;
+        int minX = ringIndex, maxX = gridWidth - 1 - ringIndex;
+        int minY = ringIndex, maxY = gridHeight - 1 - ringIndex;
+        return c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY
+               && (c.x == minX || c.x == maxX || c.y == minY || c.y == maxY);
+    }
+
+    public IEnumerable<Vector2Int> GetShrinkRingCells(int ringIndex)
+    {
+        if (!HasGrid || ringIndex < 1) yield break;
+        int minX = ringIndex, maxX = gridWidth - 1 - ringIndex;
+        int minY = ringIndex, maxY = gridHeight - 1 - ringIndex;
+        if (minX > maxX || minY > maxY) yield break;
+
+        for (int x = minX; x <= maxX; x++) yield return new Vector2Int(x, minY);
+        if (maxY > minY)
+            for (int x = minX; x <= maxX; x++) yield return new Vector2Int(x, maxY);
+        for (int y = minY + 1; y < maxY; y++)
+        {
+            yield return new Vector2Int(minX, y);
+            if (maxX > minX) yield return new Vector2Int(maxX, y);
+        }
+    }
+
+    /// <summary>Tampilkan peringatan visual pada ring terluar yang akan segera menyusut.</summary>
+    public void SetShrinkWarning(float timeLeft)
+    {
+        if (timeLeft < 0f || !CanShrink) { ClearShrinkWarning(); return; }
+        ShrinkWarningTimeLeft = timeLeft;
+
+        int nextRing = ShrinkLevel + 1;
+        if (warningOverlay == null || warningRingBuilt != nextRing)
+            BuildWarningOverlay(nextRing);
+
+        if (warningOverlay != null)
+        {
+            warningOverlay.SetActive(true);
+            if (warningMaterial != null)
+            {
+                float speed = Mathf.Lerp(14f, 5f, Mathf.Clamp01(timeLeft / 5f));
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * speed);
+                warningMaterial.color = new Color(1f, 0.22f, 0.12f, Mathf.Lerp(0.18f, 0.55f, pulse));
+            }
+        }
+    }
+
+    public void ClearShrinkWarning()
+    {
+        ShrinkWarningTimeLeft = -1f;
+        if (warningOverlay != null) warningOverlay.SetActive(false);
+    }
+
+    /// <summary>Menyempitkan area permainan sebanyak 1 blok dari tiap sisi (maksimal 4 lapis).</summary>
+    public bool ShrinkArena()
+    {
+        if (!CanShrink) return false;
+        ClearShrinkWarning();
+        ShrinkLevel++;
+        int ring = ShrinkLevel;
+
+        foreach (var c in GetShrinkRingCells(ring))
+        {
+            SetCell(c, CellType.Wall);
+            if (cellObjects.TryGetValue(c, out var go) && go != null)
+            {
+                if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
+            }
+            cellObjects.Remove(c);
+
+            if (Application.isPlaying)
+            {
+                var pu = PowerUp.FindAt(c);
+                if (pu != null) Destroy(pu.gameObject);
+                var bomb = Bomb.FindAt(c);
+                if (bomb != null)
+                {
+                    bomb.enabled = false;
+                    Destroy(bomb.gameObject);
+                }
+            }
+        }
+
+        if (Application.isPlaying)
+        {
+            for (int i = CharacterHealth.All.Count - 1; i >= 0; i--)
+            {
+                var h = CharacterHealth.All[i];
+                if (h != null && h.IsAlive && !IsInActiveBounds(h.CurrentCell))
+                    h.Kill();
+            }
+        }
+
+        UpdateIslandVisuals();
+        MarkDirty();
+        return true;
+    }
+
+    void UpdateIslandVisuals()
+    {
+        int w = ActiveWidth;
+        int h = ActiveHeight;
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var container = transform.GetChild(i);
+            if (container.name != RootName) continue;
+
+            var floor = container.Find("Floor");
+            if (floor != null)
+                floor.localScale = new Vector3(w * cellSize, floorThickness, h * cellSize);
+
+            var oldSides = container.Find(GroundSideName);
+            if (oldSides != null)
+            {
+                if (Application.isPlaying) Destroy(oldSides.gameObject);
+                else DestroyImmediate(oldSides.gameObject);
+            }
+            SpawnGroundSides(container, w, h);
+        }
+        ApplyMaterialOverrides();
+    }
+
+    void BuildWarningOverlay(int ringIndex)
+    {
+        warningRingBuilt = ringIndex;
+        if (warningOverlay == null)
+        {
+            warningOverlay = new GameObject("ShrinkWarningOverlay");
+            warningOverlay.transform.SetParent(transform, false);
+            warningOverlay.AddComponent<MeshFilter>();
+            var mr = warningOverlay.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            warningMaterial = new Material(shader);
+            mr.sharedMaterial = warningMaterial;
+        }
+
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+        float half = cellSize * 0.48f;
+        const float y = 0.02f;
+
+        foreach (var c in GetShrinkRingCells(ringIndex))
+        {
+            Vector3 center = GridToWorld(c) - transform.position;
+            int v0 = verts.Count;
+            verts.Add(new Vector3(center.x - half, y, center.z - half));
+            verts.Add(new Vector3(center.x - half, y, center.z + half));
+            verts.Add(new Vector3(center.x + half, y, center.z + half));
+            verts.Add(new Vector3(center.x + half, y, center.z - half));
+            tris.Add(v0); tris.Add(v0 + 1); tris.Add(v0 + 2);
+            tris.Add(v0); tris.Add(v0 + 2); tris.Add(v0 + 3);
+        }
+
+        var mf = warningOverlay.GetComponent<MeshFilter>();
+        var mesh = mf.sharedMesh != null ? mf.sharedMesh : new Mesh { name = "ShrinkWarningMesh" };
+        mesh.Clear();
+        mesh.SetVertices(verts);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        mf.sharedMesh = mesh;
+    }
+
+    void OnDestroy()
+    {
+        if (warningMaterial != null)
+        {
+            if (Application.isPlaying) Destroy(warningMaterial);
+            else DestroyImmediate(warningMaterial);
+        }
+    }
 
     bool IsBorder(Vector2Int c) => c.x == 0 || c.y == 0 || c.x == gridWidth - 1 || c.y == gridHeight - 1;
 
