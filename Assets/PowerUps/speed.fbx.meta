@@ -13,12 +13,12 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.003
-    second: {fileID: 2100000, guid: 4f06ecb81cee917428b8e817579d1749, type: 2}
+    second: {fileID: 2100000, guid: f5c95acec9cb0b048b105aa6dc19c0ce, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.004
-    second: {fileID: 2100000, guid: e36971535665e9e4696cd24267d56428, type: 2}
+    second: {fileID: 2100000, guid: 124cf2b90472af744a8e47051d054e9a, type: 2}
   - first:
       type: UnityEngine:Texture2D
       assembly: UnityEngine.CoreModule

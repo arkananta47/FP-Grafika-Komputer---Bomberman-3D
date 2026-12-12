@@ -8845,11 +8845,11 @@ MonoBehaviour:
   arena: {fileID: 2100464933}
   dropChance: 0.3
   entries:
-  - prefab: {fileID: 5529728378105981946, guid: e486dabc8726b5d429e449abc6c9b66f, type: 3}
+  - prefab: {fileID: 6504746633475536942, guid: a5fa8062c1fc8dc42b114120abac5c3a, type: 3}
     weight: 1
-  - prefab: {fileID: 2359408487326608481, guid: e5aa95dc930db6c48b60e50732bacb71, type: 3}
+  - prefab: {fileID: 5375365041693604253, guid: 347cd1db11416d54aa2e3d0e6b9a5c84, type: 3}
     weight: 1
-  - prefab: {fileID: 9081729099285334230, guid: eed5f580afa7fd84fac4c26b6eeff95a, type: 3}
+  - prefab: {fileID: 6913860265220797461, guid: b1d3f625cb6184c4c962d4749715116f, type: 3}
     weight: 1
 --- !u!4 &1261420828
 Transform:
