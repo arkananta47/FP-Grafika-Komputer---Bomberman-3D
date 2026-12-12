@@ -19,13 +19,15 @@ public class UIButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     public float hoverTilt = 2f;
     public bool clickSound = true;
 
+    Button btn;
     bool hovered, selected, pressed;
     float wobble;
 
     void Awake()
     {
+        btn = GetComponent<Button>();
         if (target == null) target = (RectTransform)transform;
-        if (clickSound) GetComponent<Button>().onClick.AddListener(AudioManager.Click);
+        if (clickSound) btn.onClick.AddListener(AudioManager.Click);
     }
 
     void OnDisable()
@@ -34,16 +36,17 @@ public class UIButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
         if (target != null) { target.localScale = Vector3.one; target.localRotation = Quaternion.identity; }
     }
 
-    public void OnPointerEnter(PointerEventData e) { hovered = true; wobble = 1f; }
+    public void OnPointerEnter(PointerEventData e) { hovered = true; if (btn == null || btn.interactable) wobble = 1f; }
     public void OnPointerExit(PointerEventData e) => hovered = false;
     public void OnPointerDown(PointerEventData e) => pressed = true;
     public void OnPointerUp(PointerEventData e) => pressed = false;
-    public void OnSelect(BaseEventData e) { selected = true; wobble = 1f; }
+    public void OnSelect(BaseEventData e) { selected = true; if (btn == null || btn.interactable) wobble = 1f; }
     public void OnDeselect(BaseEventData e) => selected = false;
 
     void Update()
     {
-        float goal = pressed ? pressScale : hovered || selected ? hoverScale : 1f;
+        bool canInteract = btn == null || btn.interactable;
+        float goal = !canInteract ? 1f : pressed ? pressScale : hovered || selected ? hoverScale : 1f;
         float dt = Time.unscaledDeltaTime;
         float s = Mathf.Lerp(target.localScale.x, goal, 1f - Mathf.Exp(-speed * dt));
         target.localScale = new Vector3(s, s, 1f);

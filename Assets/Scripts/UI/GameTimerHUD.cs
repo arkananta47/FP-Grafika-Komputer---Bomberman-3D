@@ -90,6 +90,12 @@ public class GameTimerHUD : MonoBehaviour
                 else
                     p2List.Add(h);
             }
+            foreach (var ai in FindObjectsByType<EnemyAIController>())
+            {
+                if (ai == null || !ai.enabled) continue;
+                var h = ai.GetComponent<CharacterHealth>();
+                if (h != null && h != playerHealth && !p2List.Contains(h)) p2List.Add(h);
+            }
             enemies = p2List.ToArray();
         }
         else
@@ -154,11 +160,20 @@ public class GameTimerHUD : MonoBehaviour
 
     void OnEnemyDied(CharacterHealth _)
     {
-        foreach (var e in enemies) if (e != null && e.IsAlive) return;
-        StopTimer();
+        if (!MatchConfig.IsMultiplayer)
+        {
+            foreach (var e in enemies) if (e != null && e.IsAlive) return;
+            StopTimer();
+            return;
+        }
+        if (!HasMultipleSurvivors()) StopTimer();
     }
 
-    void OnPlayerDied(CharacterHealth _) => StopTimer();
+    void OnPlayerDied(CharacterHealth _)
+    {
+        if (!MatchConfig.IsMultiplayer || !HasMultipleSurvivors())
+            StopTimer();
+    }
 
     void StopTimer()
     {

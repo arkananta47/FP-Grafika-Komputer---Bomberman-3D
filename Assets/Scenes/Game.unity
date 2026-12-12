@@ -166,6 +166,10 @@ MonoBehaviour:
   winText: YOU WIN!
   loseSubtitle: The CPU got you!
   winSubtitle: Island champion!
+  p1WinText: PLAYER 1 WINS!
+  p2WinText: PLAYER 2 WINS!
+  p1WinSubtitle: Player 1 is the champion!
+  p2WinSubtitle: Player 2 is the champion!
   loseColor: {r: 0.42, g: 0.45, b: 0.62, a: 1}
   winColor: {r: 1, g: 0.75, b: 0.15, a: 1}
   menuSceneName: MainMenu
@@ -4600,6 +4604,7 @@ MonoBehaviour:
   blinkMinAlpha: 0.3
   popScale: 1.25
   popDuration: 0.3
+  isExtraSlotPanel: 0
 --- !u!114 &709705428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13129,6 +13134,7 @@ MonoBehaviour:
   blinkMinAlpha: 0.3
   popScale: 1.25
   popDuration: 0.3
+  isExtraSlotPanel: 0
 --- !u!114 &1910530491
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14923,6 +14929,9 @@ MonoBehaviour:
   floorThickness: 1.5
   brickVisualScale: 0.85
   innerWallHeight: 0.5
+  floorMaterial: {fileID: 0}
+  wallMaterialOverride: {fileID: 0}
+  brickMaterialOverride: {fileID: 0}
   waterMaterial: {fileID: 2100000, guid: c6ccf4c2f650cf8dd9b94284f4f76c2d, type: 2}
   waterLevel: -1
   waterWidthCells: 1

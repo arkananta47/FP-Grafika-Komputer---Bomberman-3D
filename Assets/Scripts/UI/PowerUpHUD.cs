@@ -52,26 +52,51 @@ public class PowerUpHUD : MonoBehaviour
     [Tooltip("Lama efek membesar (detik).")]
     [Min(0.01f)] public float popDuration = 0.3f;
 
+    [HideInInspector] public bool isExtraSlotPanel;
+
     int lastMaxBombs = -1, lastRange = -1;
     float bombPop = -1f, rangePop = -1f, speedPop = -1f;
 
     void Awake()
     {
-        if (target == null)
+        if (target == null && !isExtraSlotPanel)
         {
             var input = FindAnyObjectByType<PlayerInputController>();
             if (input != null) target = input.gameObject;
         }
-        if (target != null)
+        BindTarget(target);
+    }
+
+    public void BindTarget(GameObject newTarget)
+    {
+        if (bombPlacer != null) bombPlacer.StatsChanged -= OnStatsChanged;
+        if (receiver != null) receiver.SpeedBoostChanged -= OnSpeedBoostChanged;
+
+        target = newTarget;
+        bombPlacer = target != null ? target.GetComponent<BombPlacer>() : null;
+        receiver = target != null ? target.GetComponent<PowerUpReceiver>() : null;
+
+        if (isActiveAndEnabled)
         {
-            if (bombPlacer == null) bombPlacer = target.GetComponent<BombPlacer>();
-            if (receiver == null) receiver = target.GetComponent<PowerUpReceiver>();
+            if (bombPlacer != null) bombPlacer.StatsChanged += OnStatsChanged;
+            if (receiver != null) receiver.SpeedBoostChanged += OnSpeedBoostChanged;
+            lastMaxBombs = lastRange = -1;
+            if (bombPlacer != null) OnStatsChanged(bombPlacer);
+            RefreshSpeed();
         }
     }
 
     void Start()
     {
         if (target == null) return;
+        UpdateTagLabel();
+
+        if (!isExtraSlotPanel && gameObject.name == "EnemyPanel" && MatchConfig.SelectedPlayerCount > 2)
+            SpawnExtraOpponentPanels();
+    }
+
+    void UpdateTagLabel()
+    {
         var tagTr = transform.Find("Portrait/Tag") as RectTransform;
         if (tagTr == null) return;
         var tagTxt = tagTr.GetComponentInChildren<TMP_Text>();
@@ -83,8 +108,59 @@ public class PowerUpHUD : MonoBehaviour
         }
         else if (target.TryGetComponent<EnemyAIController>(out var ai) && ai.enabled)
         {
-            tagTr.sizeDelta = new Vector2(Mathf.Max(tagTr.sizeDelta.x, 124f), tagTr.sizeDelta.y);
-            tagTxt.text = $"CPU ({ai.DifficultyLabel})";
+            tagTr.sizeDelta = new Vector2(Mathf.Max(tagTr.sizeDelta.x, 128f), tagTr.sizeDelta.y);
+            tagTxt.text = ai.slotIndex >= 2
+                ? $"CPU {ai.slotIndex} ({ai.DifficultyLabel})"
+                : MatchConfig.SelectedPlayerCount > 2 ? $"CPU 1 ({ai.DifficultyLabel})" : $"CPU ({ai.DifficultyLabel})";
+
+            var tagImg = tagTr.GetComponent<Image>();
+            if (tagImg != null && ai.slotIndex >= 2)
+                tagImg.color = MatchArenaSetup.GetSlotColor(ai.slotIndex);
+        }
+    }
+
+    void SpawnExtraOpponentPanels()
+    {
+        var ais = FindObjectsByType<EnemyAIController>();
+        foreach (var ai in ais)
+        {
+            if (ai == null || !ai.enabled || ai.slotIndex < 2) continue;
+
+            var cloneGo = Instantiate(gameObject, transform.parent);
+            cloneGo.name = $"EnemyPanel_{ai.slotIndex + 1}";
+            var cloneHud = cloneGo.GetComponent<PowerUpHUD>();
+            cloneHud.isExtraSlotPanel = true;
+            cloneHud.BindTarget(ai.gameObject);
+
+            var rt = (RectTransform)cloneGo.transform;
+            if (ai.slotIndex == 2)
+            {
+                // Slot 2 (CPU 2): pojok kanan bawah (potret di bawah kartu, sejajar PlayerPanel)
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+                rt.anchoredPosition = new Vector2(-24f, 24f);
+                var portraitTr = cloneGo.transform.Find("Portrait");
+                if (portraitTr != null) portraitTr.SetAsLastSibling();
+                if (cloneGo.TryGetComponent<VerticalLayoutGroup>(out var vlg))
+                {
+                    vlg.childAlignment = TextAnchor.LowerRight;
+                    vlg.spacing = 12f;
+                }
+                var powerUpsTr = cloneGo.transform.Find("PowerUps");
+                if (powerUpsTr != null && powerUpsTr.TryGetComponent<VerticalLayoutGroup>(out var pvlg))
+                    pvlg.childAlignment = TextAnchor.LowerRight;
+            }
+            else
+            {
+                // Slot 3 (CPU 3): pojok kiri atas di bawah tombol Pause
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(24f, -124f);
+                if (cloneGo.TryGetComponent<VerticalLayoutGroup>(out var vlg))
+                    vlg.childAlignment = TextAnchor.UpperLeft;
+                var powerUpsTr = cloneGo.transform.Find("PowerUps");
+                if (powerUpsTr != null && powerUpsTr.TryGetComponent<VerticalLayoutGroup>(out var pvlg))
+                    pvlg.childAlignment = TextAnchor.UpperLeft;
+            }
+            rt.localScale = Vector3.one * 0.85f;
         }
     }
 

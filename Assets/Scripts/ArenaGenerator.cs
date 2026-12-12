@@ -59,6 +59,12 @@ public class ArenaGenerator : MonoBehaviour
     const string BrickVisualName = "Visual";
     [Tooltip("Tinggi tembok/pilar di dalam arena (bagian dari 1 petak). Balok diturunkan ke dalam lantai, tidak dipipihkan, supaya tekstur tidak gepeng.")]
     [Range(0.2f, 1f)] public float innerWallHeight = 0.5f;
+    [Tooltip("Material lantai opsional (jika kosong, memakai material bawaan floorPrefab).")]
+    public Material floorMaterial;
+    [Tooltip("Material tembok opsional (jika kosong, memakai material bawaan wallPrefab).")]
+    public Material wallMaterialOverride;
+    [Tooltip("Material bata opsional (jika kosong, memakai material bawaan brickPrefab).")]
+    public Material brickMaterialOverride;
 
     [Header("Water")]
     [Tooltip("Material air di sekeliling arena (shader Custom/ToonWater). Kosong = tanpa air.")]
@@ -110,9 +116,16 @@ public class ArenaGenerator : MonoBehaviour
 
     void Awake()
     {
+        bool isGameplayScene = FindAnyObjectByType<MainMenuUI>() == null;
+        if (generateOnStart && isGameplayScene)
+            MatchArenaSetup.ApplySelectedMap(this);
+
         if (!generateOnStart) { ApplyMaterialOverrides(); return; }
         if (randomizeSeedOnPlay) seed = Random.Range(int.MinValue, int.MaxValue);
         Generate();
+
+        if (isGameplayScene)
+            MatchArenaSetup.SetupMatchParticipants(this);
     }
 
     // ------------------------------------------------------------------ Generate
@@ -185,6 +198,8 @@ public class ArenaGenerator : MonoBehaviour
             floor.transform.localPosition = new Vector3(0f, -floorThickness * 0.5f, 0f);
             // Hanya area yang bisa dimainkan (tanpa ring tembok luar); tiling M_Floor diset untuk ukuran ini.
             floor.transform.localScale = new Vector3(ActiveWidth * cellSize, floorThickness, ActiveHeight * cellSize);
+            if (floorMaterial != null && floor.TryGetComponent(out MeshRenderer floorMr))
+                floorMr.sharedMaterial = floorMaterial;
         }
 
         for (int y = 0; y < gridHeight; y++)
@@ -203,14 +218,24 @@ public class ArenaGenerator : MonoBehaviour
             {
                 ApplyBrickVisual(go.transform);
                 var visual = go.transform.Find(BrickVisualName);
-                if (visual != null && randomBrickRotation)
+                if (visual != null)
                 {
-                    // Peti (brickPrefab) tetap lurus dengan grid: putar kelipatan 90°. Pohon bebas.
-                    float yaw = prefab == brickPrefab ? Mathf.Floor(CellHash(c, 7) * 4f) * 90f : CellHash(c, 7) * 360f;
-                    visual.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    if (brickMaterialOverride != null && visual.TryGetComponent(out MeshRenderer brickMr))
+                        brickMr.sharedMaterial = brickMaterialOverride;
+                    if (randomBrickRotation)
+                    {
+                        // Peti (brickPrefab) tetap lurus dengan grid: putar kelipatan 90°. Pohon bebas.
+                        float yaw = prefab == brickPrefab ? Mathf.Floor(CellHash(c, 7) * 4f) * 90f : CellHash(c, 7) * 360f;
+                        visual.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    }
                 }
             }
-            else go.transform.position += Vector3.down * (cellSize * (1f - innerWallHeight));
+            else
+            {
+                if (wallMaterialOverride != null && go.TryGetComponent(out MeshRenderer wallMr))
+                    wallMr.sharedMaterial = wallMaterialOverride;
+                go.transform.position += Vector3.down * (cellSize * (1f - innerWallHeight));
+            }
             cellObjects[c] = go;
         }
 
@@ -662,6 +687,23 @@ public class ArenaGenerator : MonoBehaviour
             new Vector2Int(w - 2, 1),
             new Vector2Int(1, h - 2),
             new Vector2Int(w - 2, h - 2),
+        };
+    }
+
+    /// <summary>
+    /// Urutan titik spawn adil untuk 2–4 pemain: 2 pemain berseberangan diagonal (kiri-bawah & kanan-atas),
+    /// diikuti kanan-bawah dan kiri-atas.
+    /// </summary>
+    public Vector2Int[] GetSpawnOrder()
+    {
+        int w = HasGrid ? gridWidth : width;
+        int h = HasGrid ? gridHeight : height;
+        return new[]
+        {
+            new Vector2Int(1, 1),
+            new Vector2Int(w - 2, h - 2),
+            new Vector2Int(w - 2, 1),
+            new Vector2Int(1, h - 2),
         };
     }
 

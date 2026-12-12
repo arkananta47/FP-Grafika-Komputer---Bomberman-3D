@@ -24,6 +24,8 @@ public class EnemyAIController : MonoBehaviour
     [Tooltip("Jika aktif, memakai tingkat kesulitan dari MatchConfig (pilihan di Main Menu).")]
     public bool useMatchConfigDifficulty = true;
     public AIDifficulty difficulty = AIDifficulty.Medium;
+    [HideInInspector] public bool forceAIOnly;
+    [HideInInspector] public int slotIndex = 1;
 
     [Header("Perilaku")]
     [Tooltip("Jeda berpikir saat diam (detik). Makin besar makin lambat bereaksi.")]
@@ -104,7 +106,7 @@ public class EnemyAIController : MonoBehaviour
         health = GetComponent<CharacterHealth>();
         if (!enabled) return;
 
-        if (MatchConfig.IsMultiplayer)
+        if (MatchConfig.IsMultiplayer && !forceAIOnly)
         {
             if (mover != null) mover.moveSpeed = 3.5f;
             enabled = false;
@@ -182,10 +184,29 @@ public class EnemyAIController : MonoBehaviour
 
     void Start()
     {
-        var input = FindAnyObjectByType<PlayerInputController>();
-        if (input != null) player = input.GetComponent<CharacterHealth>();
+        RefreshPrimaryTarget();
         thinkTimer = startDelay;
         dangerCheckTimer = dangerReactionDelay;
+    }
+
+    CharacterHealth RefreshPrimaryTarget()
+    {
+        CharacterHealth nearest = null;
+        int bestDist = int.MaxValue;
+        Vector2Int myCell = mover != null ? mover.CurrentCell : Vector2Int.zero;
+
+        foreach (var h in CharacterHealth.All)
+        {
+            if (h == null || h == health || !h.IsAlive) continue;
+            int d = Manhattan(myCell, h.CurrentCell);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                nearest = h;
+            }
+        }
+        player = nearest;
+        return player;
     }
 
     void OnDisable()
@@ -198,9 +219,10 @@ public class EnemyAIController : MonoBehaviour
     void Update()
     {
         if (GamePause.IsPaused || arena == null || (health != null && !health.IsAlive)) return;
-        if (player != null && !player.IsAlive)
+        RefreshPrimaryTarget();
+        if (player == null)
         {
-            // Pemain kalah: ronde selesai, bot berhenti di tempat (tidak bergerak / menaruh bom lagi).
+            // Semua lawan sudah kalah: ronde selesai, bot berhenti di tempat.
             path.Clear();
             currentGoal = null;
             mover.Stop();
@@ -420,14 +442,22 @@ public class EnemyAIController : MonoBehaviour
     }
 
     /// <summary>
-    /// Jumlah sasaran yang terkena bom dari <paramref name="c"/>: bata pertama di tiap arah (+1) dan pemain (+3).
+    /// Jumlah sasaran yang terkena bom dari <paramref name="c"/>: bata pertama di tiap arah (+1) dan lawan hidup (+3).
     /// </summary>
     int BlastValue(Vector2Int c, int range, out bool hitsPlayer)
     {
         hitsPlayer = false;
         int value = 0;
-        var playerCell = player != null && player.IsAlive ? player.CurrentCell : new Vector2Int(-999, -999);
-        if (c == playerCell) { hitsPlayer = true; value += 3; }
+
+        bool HasOpponentAt(Vector2Int cell)
+        {
+            foreach (var h in CharacterHealth.All)
+                if (h != null && h != health && h.IsAlive && h.CurrentCell == cell)
+                    return true;
+            return false;
+        }
+
+        if (HasOpponentAt(c)) { hitsPlayer = true; value += 3; }
         foreach (var d in Dirs)
         {
             for (int i = 1; i <= range; i++)
@@ -440,7 +470,7 @@ public class EnemyAIController : MonoBehaviour
                     value++;
                     break;
                 }
-                if (p == playerCell) { hitsPlayer = true; value += 3; }
+                if (HasOpponentAt(p)) { hitsPlayer = true; value += 3; }
                 if (Bomb.FindAt(p) != null) break;
             }
         }

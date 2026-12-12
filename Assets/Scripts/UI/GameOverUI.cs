@@ -55,6 +55,10 @@ public class GameOverUI : MonoBehaviour
     [Min(0.01f)] public float cardPopTime = 0.5f;
 
     bool finished;
+    bool multiplayerFreeForAll;
+    CharacterHealth p1Health;
+    CharacterHealth p2Health;
+    readonly System.Collections.Generic.List<CharacterHealth> allParticipants = new System.Collections.Generic.List<CharacterHealth>();
 
     /// <summary>True setelah ronde selesai (menang/kalah).</summary>
     public bool IsFinished => finished;
@@ -73,8 +77,32 @@ public class GameOverUI : MonoBehaviour
                 else if (p1 == null)
                     p1 = inp.GetComponent<CharacterHealth>();
             }
+            p1Health = p1;
+            p2Health = p2;
+
+            var aiEnemies = new System.Collections.Generic.List<CharacterHealth>();
+            foreach (var ai in FindObjectsByType<EnemyAIController>())
+            {
+                if (ai != null && ai.enabled)
+                {
+                    var h = ai.GetComponent<CharacterHealth>();
+                    if (h != null && h != p1 && h != p2) aiEnemies.Add(h);
+                }
+            }
+
+            multiplayerFreeForAll = aiEnemies.Count > 0;
             if ((players == null || players.Length == 0) && p1 != null) players = new[] { p1 };
-            if ((enemies == null || enemies.Length == 0) && p2 != null) enemies = new[] { p2 };
+            if (enemies == null || enemies.Length == 0)
+            {
+                var enemyList = new System.Collections.Generic.List<CharacterHealth>();
+                if (p2 != null) enemyList.Add(p2);
+                enemyList.AddRange(aiEnemies);
+                enemies = enemyList.ToArray();
+            }
+
+            if (p1 != null) allParticipants.Add(p1);
+            if (p2 != null) allParticipants.Add(p2);
+            allParticipants.AddRange(aiEnemies);
         }
         else
         {
@@ -86,8 +114,14 @@ public class GameOverUI : MonoBehaviour
             if (enemies == null || enemies.Length == 0)
             {
                 var ais = FindObjectsByType<EnemyAIController>();
-                enemies = new CharacterHealth[ais.Length];
-                for (int i = 0; i < ais.Length; i++) enemies[i] = ais[i].GetComponent<CharacterHealth>();
+                var aiList = new System.Collections.Generic.List<CharacterHealth>();
+                foreach (var ai in ais)
+                {
+                    if (ai == null || !ai.enabled) continue;
+                    var h = ai.GetComponent<CharacterHealth>();
+                    if (h != null) aiList.Add(h);
+                }
+                enemies = aiList.ToArray();
             }
         }
         if (panel != null) panel.SetActive(false);
@@ -107,12 +141,36 @@ public class GameOverUI : MonoBehaviour
         if (enemies != null) foreach (var e in enemies) if (e != null) e.Died -= OnEnemyDied;
     }
 
-    void OnPlayerDied(CharacterHealth player) => Finish(false);
+    void OnPlayerDied(CharacterHealth player)
+    {
+        if (multiplayerFreeForAll) { CheckMultiplayerFreeForAll(); return; }
+        Finish(false);
+    }
 
     void OnEnemyDied(CharacterHealth enemy)
     {
+        if (multiplayerFreeForAll) { CheckMultiplayerFreeForAll(); return; }
         foreach (var e in enemies) if (e != null && e.IsAlive) return;
         Finish(true);
+    }
+
+    void CheckMultiplayerFreeForAll()
+    {
+        int alive = 0;
+        CharacterHealth lastAlive = null;
+        foreach (var h in allParticipants)
+        {
+            if (h != null && h.IsAlive)
+            {
+                alive++;
+                lastAlive = h;
+            }
+        }
+        if (alive > 1) return;
+
+        bool p1Won = lastAlive != null && lastAlive == p1Health;
+        bool p2Won = lastAlive != null && lastAlive == p2Health;
+        FinishMultiplayerResult(p1Won, p2Won);
     }
 
     void Finish(bool won)
@@ -122,21 +180,33 @@ public class GameOverUI : MonoBehaviour
         // Yang menang tidak bisa mati lagi oleh sisa bom setelah ronde selesai.
         foreach (var h in won ? players : enemies)
             if (h != null) h.enabled = false;
-        StartCoroutine(Show(won));
+        StartCoroutine(Show(won, MatchConfig.IsMultiplayer && !won));
     }
 
-    IEnumerator Show(bool won)
+    void FinishMultiplayerResult(bool p1Won, bool p2Won)
+    {
+        if (finished) return;
+        finished = true;
+        foreach (var h in allParticipants)
+            if (h != null && h.IsAlive) h.enabled = false;
+        StartCoroutine(Show(p1Won, p2Won));
+    }
+
+    IEnumerator Show(bool won, bool p2Won = false)
     {
         yield return new WaitForSeconds(showDelay);
 
         bool multiplayer = MatchConfig.IsMultiplayer;
+        bool humanWonInMulti = multiplayer && (won || p2Won);
         var lib = AudioManager.Library;
-        if (lib != null) AudioManager.PlayJingle((multiplayer || won) ? lib.win : lib.lose);
+        if (lib != null) AudioManager.PlayJingle((humanWonInMulti || (!multiplayer && won)) ? lib.win : lib.lose);
 
         if (title != null)
-            title.text = multiplayer ? (won ? p1WinText : p2WinText) : (won ? winText : loseText);
+            title.text = multiplayer
+                ? (won ? p1WinText : p2Won ? p2WinText : loseText)
+                : (won ? winText : loseText);
         if (ribbon != null)
-            ribbon.color = (multiplayer || won) ? winColor : loseColor;
+            ribbon.color = (humanWonInMulti || (!multiplayer && won)) ? winColor : loseColor;
         if (portrait != null)
         {
             portrait.sprite = won ? playerPortrait : enemyPortrait;
@@ -146,7 +216,9 @@ public class GameOverUI : MonoBehaviour
         {
             var timer = FindAnyObjectByType<GameTimerHUD>();
             string time = timer != null ? FormatTime(timer.Elapsed) : null;
-            string sub = multiplayer ? (won ? p1WinSubtitle : p2WinSubtitle) : (won ? winSubtitle : loseSubtitle);
+            string sub = multiplayer
+                ? (won ? p1WinSubtitle : p2Won ? p2WinSubtitle : loseSubtitle)
+                : (won ? winSubtitle : loseSubtitle);
             subtitle.text = sub + (time != null ? "\nTIME  " + time : "");
         }
 
