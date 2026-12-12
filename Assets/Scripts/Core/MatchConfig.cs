@@ -1,21 +1,39 @@
 using UnityEngine;
 
+/// <summary>Tingkat kesulitan lawan AI.</summary>
+public enum AIDifficulty
+{
+    Easy = 0,
+    Medium = 1,
+    Hard = 2,
+}
+
 /// <summary>
-/// Menyimpan pilihan durasi pertandingan yang dipilih sebelum masuk ke game (2, 3, atau 5 menit)
-/// beserta aturan ambang waktu speed boost-nya.
+/// Menyimpan pilihan durasi pertandingan (2, 3, atau 5 menit) dan tingkat kesulitan AI (Easy, Medium, Hard)
+/// yang dipilih sebelum masuk ke game, beserta aturan ambang waktu speed boost-nya.
 /// </summary>
 public static class MatchConfig
 {
     public const int DefaultMinutes = 3;
+    public const AIDifficulty DefaultDifficulty = AIDifficulty.Medium;
 
     public static int SelectedMinutes { get; private set; } = DefaultMinutes;
     public static bool HasSelection { get; private set; }
     public static float DurationSeconds => SelectedMinutes * 60f;
 
+    public static AIDifficulty SelectedDifficulty { get; private set; } = DefaultDifficulty;
+    public static bool HasDifficultySelection { get; private set; }
+
     public static void SetMinutes(int minutes)
     {
         SelectedMinutes = Mathf.Max(1, minutes);
         HasSelection = true;
+    }
+
+    public static void SetDifficulty(AIDifficulty difficulty)
+    {
+        SelectedDifficulty = difficulty;
+        HasDifficultySelection = true;
     }
 
     /// <summary>
@@ -34,5 +52,7 @@ public static class MatchConfig
     {
         SelectedMinutes = DefaultMinutes;
         HasSelection = false;
+        SelectedDifficulty = DefaultDifficulty;
+        HasDifficultySelection = false;
     }
 }

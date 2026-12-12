@@ -69,6 +69,20 @@ public class PowerUpHUD : MonoBehaviour
         }
     }
 
+    void Start()
+    {
+        if (target != null && target.TryGetComponent<EnemyAIController>(out var ai))
+        {
+            var tagTr = transform.Find("Portrait/Tag") as RectTransform;
+            if (tagTr != null)
+            {
+                tagTr.sizeDelta = new Vector2(Mathf.Max(tagTr.sizeDelta.x, 124f), tagTr.sizeDelta.y);
+                var tagTxt = tagTr.GetComponentInChildren<TMP_Text>();
+                if (tagTxt != null) tagTxt.text = $"CPU ({ai.DifficultyLabel})";
+            }
+        }
+    }
+
     void OnEnable()
     {
         if (bombPlacer != null) bombPlacer.StatsChanged += OnStatsChanged;

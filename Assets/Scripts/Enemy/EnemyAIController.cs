@@ -19,6 +19,11 @@ public class EnemyAIController : MonoBehaviour
     [Tooltip("Kosong = dicari otomatis.")]
     public ArenaGenerator arena;
 
+    [Header("Difficulty")]
+    [Tooltip("Jika aktif, memakai tingkat kesulitan dari MatchConfig (pilihan di Main Menu).")]
+    public bool useMatchConfigDifficulty = true;
+    public AIDifficulty difficulty = AIDifficulty.Medium;
+
     [Header("Perilaku")]
     [Tooltip("Jeda berpikir saat diam (detik). Makin besar makin lambat bereaksi.")]
     [Min(0f)] public float thinkDelay = 0.35f;
@@ -41,6 +46,18 @@ public class EnemyAIController : MonoBehaviour
     [Tooltip("Lama api dianggap menyala bila tidak diketahui dari bom (detik).")]
     [Min(0.05f)] public float defaultFlameDuration = 0.6f;
 
+    [Header("Taktik Lanjutan")]
+    [Tooltip("Faktor acak saat memilih titik bom (makin besar makin sering memilih titik yang tidak optimal).")]
+    [Min(0f)] public float spotNoise = 1f;
+    [Tooltip("Jeda pemeriksaan bahaya baru saat sedang diam/ragu (detik). 0 = langsung bereaksi.")]
+    [Min(0f)] public float dangerReactionDelay = 0f;
+    [Tooltip("Hitung ledakan rantai antar bom dalam peta bahaya.")]
+    public bool predictChainBombs = true;
+    [Tooltip("Aktifkan taktik cerdas (pilih pelarian terbuka, hindari jalan buntu, prioritaskan bata beruntun & arah ke pemain).")]
+    public bool smartTactics = false;
+    [Tooltip("Bonus menjaga target yang sedang dituju agar tidak bolak-balik.")]
+    [Min(0f)] public float goalCommitBonus = 0.8f;
+
     static readonly Vector2Int[] Dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
 
     GridMover mover;
@@ -51,7 +68,9 @@ public class EnemyAIController : MonoBehaviour
     readonly List<Vector2Int> path = new List<Vector2Int>();
     int pathIndex;
     Vector2Int travelDir;
+    Vector2Int? currentGoal;
     float thinkTimer;
+    float dangerCheckTimer;
 
     // Peta bahaya: petak → jendela waktu api (x = mulai, y = selesai), relatif ke sekarang.
     readonly Dictionary<Vector2Int, Vector2> danger = new Dictionary<Vector2Int, Vector2>();
@@ -69,12 +88,84 @@ public class EnemyAIController : MonoBehaviour
     }
     readonly List<BombInfo> bombs = new List<BombInfo>();
 
+    public string DifficultyLabel => difficulty switch
+    {
+        AIDifficulty.Easy => "EASY",
+        AIDifficulty.Hard => "HARD",
+        _ => "MED",
+    };
+
     void Awake()
     {
         if (arena == null) arena = FindAnyObjectByType<ArenaGenerator>();
         mover = GetComponent<GridMover>();
         placer = GetComponent<BombPlacer>();
         health = GetComponent<CharacterHealth>();
+
+        if (useMatchConfigDifficulty) difficulty = MatchConfig.SelectedDifficulty;
+        ApplyDifficulty(difficulty);
+    }
+
+    /// <summary>Menyesuaikan kecepatan dan parameter kecerdasan AI sesuai tingkat kesulitan.</summary>
+    public void ApplyDifficulty(AIDifficulty level)
+    {
+        difficulty = level;
+        switch (level)
+        {
+            case AIDifficulty.Easy:
+                if (mover != null) mover.moveSpeed = 2.8f;
+                thinkDelay = 0.55f;
+                startDelay = 2.5f;
+                aggression = 0.25f;
+                brickBombChance = 0.6f;
+                huntBonus = 1f;
+                hesitateChance = 0.28f;
+                hesitateTime = new Vector2(0.4f, 0.9f);
+                powerUpSearchDistance = 4;
+                safetyMargin = 0.18f;
+                spotNoise = 3.5f;
+                dangerReactionDelay = 0.28f;
+                predictChainBombs = false;
+                smartTactics = false;
+                goalCommitBonus = 0f;
+                break;
+
+            case AIDifficulty.Hard:
+                if (mover != null) mover.moveSpeed = 3.9f;
+                thinkDelay = 0.08f;
+                startDelay = 0.6f;
+                aggression = 1f;
+                brickBombChance = 1f;
+                huntBonus = 7f;
+                hesitateChance = 0f;
+                hesitateTime = Vector2.zero;
+                powerUpSearchDistance = 24;
+                safetyMargin = 0.36f;
+                spotNoise = 0.12f;
+                dangerReactionDelay = 0f;
+                predictChainBombs = true;
+                smartTactics = true;
+                goalCommitBonus = 1.6f;
+                break;
+
+            default: // Medium
+                if (mover != null) mover.moveSpeed = 3.5f;
+                thinkDelay = 0.28f;
+                startDelay = 1.5f;
+                aggression = 0.65f;
+                brickBombChance = 0.9f;
+                huntBonus = 3.5f;
+                hesitateChance = 0.12f;
+                hesitateTime = new Vector2(0.2f, 0.5f);
+                powerUpSearchDistance = 10;
+                safetyMargin = 0.3f;
+                spotNoise = 1f;
+                dangerReactionDelay = 0f;
+                predictChainBombs = true;
+                smartTactics = false;
+                goalCommitBonus = 0.8f;
+                break;
+        }
     }
 
     void Start()
@@ -82,11 +173,13 @@ public class EnemyAIController : MonoBehaviour
         var input = FindAnyObjectByType<PlayerInputController>();
         if (input != null) player = input.GetComponent<CharacterHealth>();
         thinkTimer = startDelay;
+        dangerCheckTimer = dangerReactionDelay;
     }
 
     void OnDisable()
     {
         path.Clear();
+        currentGoal = null;
         if (mover != null) mover.Stop();
     }
 
@@ -97,6 +190,7 @@ public class EnemyAIController : MonoBehaviour
         {
             // Pemain kalah: ronde selesai, bot berhenti di tempat (tidak bergerak / menaruh bom lagi).
             path.Clear();
+            currentGoal = null;
             mover.Stop();
             return;
         }
@@ -109,9 +203,16 @@ public class EnemyAIController : MonoBehaviour
 
         mover.Stop();
         thinkTimer -= Time.deltaTime;
-        // Saat menunggu/ragu tetap waspada: bahaya baru langsung direspons.
-        if (thinkTimer > 0f && !InDangerNow()) return;
+        dangerCheckTimer -= Time.deltaTime;
+        // Saat menunggu/ragu tetap waspada; pada Easy ada jeda reaksi singkat.
+        if (thinkTimer > 0f)
+        {
+            if (dangerCheckTimer > 0f) return;
+            dangerCheckTimer = dangerReactionDelay;
+            if (!InDangerNow()) return;
+        }
         thinkTimer = thinkDelay;
+        dangerCheckTimer = dangerReactionDelay;
         Think();
     }
 
@@ -140,6 +241,7 @@ public class EnemyAIController : MonoBehaviour
                 path.Clear();
                 mover.Stop();
                 thinkTimer = Random.Range(hesitateTime.x, Mathf.Max(hesitateTime.x, hesitateTime.y));
+                dangerCheckTimer = dangerReactionDelay;
                 return;
             }
             Think();
@@ -148,10 +250,11 @@ public class EnemyAIController : MonoBehaviour
         mover.SetInput(travelDir);
     }
 
-    void SetPath(List<Vector2Int> newPath)
+    void SetPath(List<Vector2Int> newPath, Vector2Int? goal = null)
     {
         path.Clear();
         pathIndex = 0;
+        currentGoal = goal;
         if (newPath == null || newPath.Count == 0) { mover.Stop(); return; }
         path.AddRange(newPath);
         travelDir = path[0] - mover.CurrentCell;
@@ -169,7 +272,13 @@ public class EnemyAIController : MonoBehaviour
         if (danger.ContainsKey(cur))
         {
             Search(cur);
-            SetPath(PathTo(BestCell(cur, c => IsSafeToStay(c), (c, d) => d)));
+            var safe = BestCell(cur, c => IsSafeToStay(c), EscapeScore);
+            if (!safe.HasValue && difficulty != AIDifficulty.Easy)
+            {
+                // Jika semua petak terancam, cari yang paling lambat meledak untuk mengulur waktu.
+                safe = BestCell(cur, _ => true, (c, d) => -GetDangerStartTime(c) + d * 0.05f);
+            }
+            SetPath(PathTo(safe));
             return;
         }
 
@@ -187,25 +296,39 @@ public class EnemyAIController : MonoBehaviour
 
         // 3. Power-up terdekat yang aman.
         var powerUpCell = BestCell(cur, c => PowerUp.FindAt(c) != null && IsSafeToStay(c) && depth[c] <= powerUpSearchDistance,
-                                   (c, d) => d);
+                                   (c, d) => d - (currentGoal.HasValue && c == currentGoal.Value ? goalCommitBonus : 0f));
         if (powerUpCell.HasValue)
         {
-            SetPath(PathTo(powerUpCell));
+            SetPath(PathTo(powerUpCell), powerUpCell);
             return;
         }
 
         // 4. Titik bom terbaik (hanya kalau masih punya bom; kalau tidak, tunggu di tempat aman).
         if (placer != null && placer.AvailableBombs > 0)
         {
-            var spot = BestCell(cur, c => c != cur && IsSafeToStay(c) && BlastValue(c, placer.bombRange, out _) > 0,
-                                (c, d) =>
-                                {
-                                    BlastValue(c, placer.bombRange, out bool hitsPlayer);
-                                    return d - (hitsPlayer ? huntBonus : 0f) + Random.value * 1f;
-                                });
+            var playerCell = player != null && player.IsAlive ? player.CurrentCell : cur;
+            var spot = BestCell(cur,
+                c => c != cur
+                     && IsSafeToStay(c)
+                     && BlastValue(c, placer.bombRange, out _) > 0
+                     && (!smartTactics || CanLikelyEscapeSpot(c, placer.bombRange)),
+                (c, d) =>
+                {
+                    int val = BlastValue(c, placer.bombRange, out bool hitsPlayer);
+                    float score = d - (hitsPlayer ? huntBonus : 0f) + Random.value * spotNoise;
+                    if (currentGoal.HasValue && c == currentGoal.Value)
+                        score -= goalCommitBonus;
+                    if (smartTactics)
+                    {
+                        score -= val * 0.75f;
+                        if (player != null && player.IsAlive)
+                            score += Manhattan(c, playerCell) * 0.25f;
+                    }
+                    return score;
+                });
             if (spot.HasValue)
             {
-                SetPath(PathTo(spot));
+                SetPath(PathTo(spot), spot);
                 return;
             }
         }
@@ -216,7 +339,7 @@ public class EnemyAIController : MonoBehaviour
             var near = BestCell(cur, c => IsSafeToStay(c), (c, d) => Manhattan(c, player.CurrentCell) + d * 0.1f);
             if (near.HasValue && near.Value != cur)
             {
-                SetPath(PathTo(near));
+                SetPath(PathTo(near), near);
                 return;
             }
         }
@@ -234,7 +357,54 @@ public class EnemyAIController : MonoBehaviour
         if (Bomb.FindAt(cur) != null) return false;
         int value = BlastValue(cur, placer.bombRange, out bool hitsPlayer);
         if (hitsPlayer && Random.value < aggression) return true;
-        return value > 0 && !hitsPlayer && Random.value < brickBombChance;
+        if (value > 0 && !hitsPlayer && Random.value < brickBombChance) return true;
+
+        // Hard AI: bila punya cadangan bom >= 2 dan pemain terjepit di lorong dekat, taruh bom untuk memotong jalan.
+        if (smartTactics && placer.AvailableBombs >= 2 && player != null && player.IsAlive)
+        {
+            var pc = player.CurrentCell;
+            if (!danger.ContainsKey(pc)
+                && Manhattan(cur, pc) <= placer.bombRange + 2
+                && CountPassableNeighbors(pc) <= 2)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    float EscapeScore(Vector2Int c, int d)
+    {
+        if (!smartTactics) return d;
+        return d - CountPassableNeighbors(c) * 0.45f;
+    }
+
+    float GetDangerStartTime(Vector2Int c) => danger.TryGetValue(c, out var w) ? w.x : 999f;
+
+    int CountPassableNeighbors(Vector2Int c)
+    {
+        int count = 0;
+        foreach (var d in Dirs)
+            if (arena.IsPassable(c + d)) count++;
+        return count;
+    }
+
+    /// <summary>Cek cepat apakah titik bom <paramref name="spot"/> tidak berupa jalan buntu sependek jangkauan ledakan.</summary>
+    bool CanLikelyEscapeSpot(Vector2Int spot, int range)
+    {
+        foreach (var dir in Dirs)
+        {
+            var perp1 = new Vector2Int(dir.y, dir.x);
+            var perp2 = -perp1;
+            for (int i = 1; i <= range + 1; i++)
+            {
+                var p = spot + dir * i;
+                if (!arena.IsPassable(p)) break;
+                if (i > range) return true;
+                if (arena.IsPassable(p + perp1) || arena.IsPassable(p + perp2)) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -271,7 +441,7 @@ public class EnemyAIController : MonoBehaviour
         escape = null;
         BuildDanger(new BombInfo { Cell = cur, Range = placer.bombRange, Time = placer.fuseTime, Flame = defaultFlameDuration });
         Search(cur, blockStart: true);
-        var target = BestCell(cur, c => c != cur && IsSafeToStay(c), (c, d) => d);
+        var target = BestCell(cur, c => c != cur && IsSafeToStay(c), EscapeScore);
         if (target.HasValue) escape = PathTo(target);
         BuildDanger(null); // kembalikan peta bahaya yang sebenarnya
         return escape != null;
@@ -289,19 +459,22 @@ public class EnemyAIController : MonoBehaviour
         if (extra.HasValue) bombs.Add(extra.Value);
 
         // Rantai: bom yang terkena ledakan bom lain meledak paling lambat saat itu.
-        bool changed = true;
-        for (int guard = 0; changed && guard < 16; guard++)
+        if (predictChainBombs)
         {
-            changed = false;
-            for (int i = 0; i < bombs.Count; i++)
-            for (int j = 0; j < bombs.Count; j++)
+            bool changed = true;
+            for (int guard = 0; changed && guard < 16; guard++)
             {
-                if (i == j || bombs[j].Time <= bombs[i].Time) continue;
-                if (!BlastReaches(bombs[i], bombs[j].Cell)) continue;
-                var bj = bombs[j];
-                bj.Time = bombs[i].Time;
-                bombs[j] = bj;
-                changed = true;
+                changed = false;
+                for (int i = 0; i < bombs.Count; i++)
+                for (int j = 0; j < bombs.Count; j++)
+                {
+                    if (i == j || bombs[j].Time <= bombs[i].Time) continue;
+                    if (!BlastReaches(bombs[i], bombs[j].Cell)) continue;
+                    var bj = bombs[j];
+                    bj.Time = bombs[i].Time;
+                    bombs[j] = bj;
+                    changed = true;
+                }
             }
         }
 

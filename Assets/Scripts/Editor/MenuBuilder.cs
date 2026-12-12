@@ -278,6 +278,14 @@ public static partial class HudBuilder
         menu.threeMinutesButton = NewButton(timeRows, "3 MINUTES", Blue, new Vector2(400f, 84f), 44f, ui);
         menu.fiveMinutesButton = NewButton(timeRows, "5 MINUTES", Red, new Vector2(400f, 84f), 44f, ui);
 
+        // Panel pilihan tingkat kesulitan AI (Easy, Medium, Hard).
+        var (diffRows, diffBack) = BuildCardPanel(
+            root.transform, "DifficultyPanel", "AI DIFFICULTY", Red, 540f, false, out menu.difficultyPanel, ui);
+        menu.difficultyBackButton = diffBack;
+        menu.easyButton = NewButton(diffRows, "EASY", new Color(0.32f, 0.8f, 0.42f), new Vector2(400f, 84f), 44f, ui);
+        menu.mediumButton = NewButton(diffRows, "MEDIUM", Yellow, new Vector2(400f, 84f), 44f, ui);
+        menu.hardButton = NewButton(diffRows, "HARD", Red, new Vector2(400f, 84f), 44f, ui);
+
         // Fade hitam (paling atas).
         var fade = NewRect("Fade", root.transform);
         StretchFull(fade);
