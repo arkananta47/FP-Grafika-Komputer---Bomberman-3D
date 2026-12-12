@@ -270,6 +270,17 @@ public static partial class HudBuilder
         VolumeRow(settingsRows, "MUSIC", VolumeSlider.Channel.Music, Blue, ui);
         VolumeRow(settingsRows, "SFX", VolumeSlider.Channel.Sfx, Red, ui);
 
+        // Panel pilihan mode permainan (1 Player vs AI / 2 Players lokal).
+        var (modeRows, modeBack) = BuildCardPanel(
+            root.transform, "ModePanel", "GAME MODE", Blue, 500f, false, out menu.modePanel, ui);
+        menu.modeBackButton = modeBack;
+        menu.singlePlayerButton = NewButton(modeRows, "1 PLAYER (VS AI)", Blue, new Vector2(460f, 92f), 38f, ui);
+        menu.multiplayerButton = NewButton(modeRows, "2 PLAYERS (LOCAL)", new Color(0.32f, 0.8f, 0.42f), new Vector2(460f, 92f), 38f, ui);
+        var hintRt = NewRect("ControlsHint", modeRows);
+        hintRt.sizeDelta = new Vector2(680f, 44f);
+        var hintTxt = Label(hintRt, ui.Font, null, "P1: WASD + SPACE   |   P2: ARROWS + ENTER", 24f, TextAlignmentOptions.Center, Ink);
+        hintTxt.fontStyle = FontStyles.Bold;
+
         // Panel pilihan durasi pertandingan (2, 3, 5 menit).
         var (timeRows, timeBack) = BuildCardPanel(
             root.transform, "TimePanel", "MATCH TIME", Yellow, 520f, false, out menu.timePanel, ui);

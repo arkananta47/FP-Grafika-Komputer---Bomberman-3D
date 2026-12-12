@@ -74,11 +74,42 @@ public class GameTimerHUD : MonoBehaviour
         arena = FindAnyObjectByType<ArenaGenerator>();
         cameraShake = Camera.main != null ? Camera.main.GetComponent<CameraShake>() : FindAnyObjectByType<CameraShake>();
 
-        var input = FindAnyObjectByType<PlayerInputController>();
-        if (input != null) playerHealth = input.GetComponent<CharacterHealth>();
-        var ais = FindObjectsByType<EnemyAIController>(FindObjectsSortMode.None);
-        enemies = new CharacterHealth[ais.Length];
-        for (int i = 0; i < ais.Length; i++) enemies[i] = ais[i].GetComponent<CharacterHealth>();
+        var inputs = FindObjectsByType<PlayerInputController>();
+        if (MatchConfig.IsMultiplayer)
+        {
+            var p2List = new System.Collections.Generic.List<CharacterHealth>();
+            foreach (var inp in inputs)
+            {
+                if (!inp.enabled) continue;
+                var h = inp.GetComponent<CharacterHealth>();
+                if (h == null) continue;
+                if (inp.Profile == PlayerInputController.InputProfile.Player2)
+                    p2List.Add(h);
+                else if (playerHealth == null)
+                    playerHealth = h;
+                else
+                    p2List.Add(h);
+            }
+            enemies = p2List.ToArray();
+        }
+        else
+        {
+            foreach (var inp in inputs)
+            {
+                if (!inp.enabled) continue;
+                playerHealth = inp.GetComponent<CharacterHealth>();
+                if (playerHealth != null) break;
+            }
+            var ais = FindObjectsByType<EnemyAIController>();
+            var aiList = new System.Collections.Generic.List<CharacterHealth>();
+            foreach (var ai in ais)
+            {
+                if (!ai.enabled) continue;
+                var h = ai.GetComponent<CharacterHealth>();
+                if (h != null) aiList.Add(h);
+            }
+            enemies = aiList.ToArray();
+        }
 
         CreateNoticeLabel();
     }

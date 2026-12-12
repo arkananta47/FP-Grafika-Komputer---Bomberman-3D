@@ -40,6 +40,8 @@ public class CharacterHealth : MonoBehaviour
         if (disableOnDeath != null)
             foreach (var b in disableOnDeath)
                 if (b != null) b.enabled = false;
+        if (TryGetComponent<PlayerInputController>(out var input)) input.enabled = false;
+        if (TryGetComponent<EnemyAIController>(out var ai)) ai.enabled = false;
         if (characterAnimator != null) characterAnimator.PlayDeath();
         Died?.Invoke(this);
     }

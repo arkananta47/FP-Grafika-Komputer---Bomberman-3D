@@ -13,6 +13,7 @@ using UnityEngine;
 /// Pencarian jalan memakai BFS di grid dengan perkiraan waktu tiba per petak, sehingga AI tidak melewati
 /// petak tepat saat apinya menyala.
 /// </summary>
+[DefaultExecutionOrder(-50)]
 [RequireComponent(typeof(GridMover))]
 public class EnemyAIController : MonoBehaviour
 {
@@ -101,6 +102,17 @@ public class EnemyAIController : MonoBehaviour
         mover = GetComponent<GridMover>();
         placer = GetComponent<BombPlacer>();
         health = GetComponent<CharacterHealth>();
+        if (!enabled) return;
+
+        if (MatchConfig.IsMultiplayer)
+        {
+            if (mover != null) mover.moveSpeed = 3.5f;
+            enabled = false;
+            var p2Input = GetComponent<PlayerInputController>();
+            if (p2Input == null) p2Input = gameObject.AddComponent<PlayerInputController>();
+            p2Input.SetProfile(PlayerInputController.InputProfile.Player2);
+            return;
+        }
 
         if (useMatchConfigDifficulty) difficulty = MatchConfig.SelectedDifficulty;
         ApplyDifficulty(difficulty);

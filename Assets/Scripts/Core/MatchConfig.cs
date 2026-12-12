@@ -1,5 +1,12 @@
 using UnityEngine;
 
+/// <summary>Mode permainan: solo melawan AI atau multiplayer lokal di 1 perangkat.</summary>
+public enum GameMode
+{
+    SinglePlayer = 0,
+    LocalMultiplayer = 1,
+}
+
 /// <summary>Tingkat kesulitan lawan AI.</summary>
 public enum AIDifficulty
 {
@@ -9,13 +16,19 @@ public enum AIDifficulty
 }
 
 /// <summary>
-/// Menyimpan pilihan durasi pertandingan (2, 3, atau 5 menit) dan tingkat kesulitan AI (Easy, Medium, Hard)
-/// yang dipilih sebelum masuk ke game, beserta aturan ambang waktu speed boost-nya.
+/// Menyimpan pilihan mode permainan (1P vs AI / 2P lokal), durasi pertandingan (2, 3, atau 5 menit),
+/// dan tingkat kesulitan AI (Easy, Medium, Hard) yang dipilih sebelum masuk ke game,
+/// beserta aturan ambang waktu speed boost-nya.
 /// </summary>
 public static class MatchConfig
 {
+    public const GameMode DefaultMode = GameMode.SinglePlayer;
     public const int DefaultMinutes = 3;
     public const AIDifficulty DefaultDifficulty = AIDifficulty.Medium;
+
+    public static GameMode SelectedMode { get; private set; } = DefaultMode;
+    public static bool HasModeSelection { get; private set; }
+    public static bool IsMultiplayer => SelectedMode == GameMode.LocalMultiplayer;
 
     public static int SelectedMinutes { get; private set; } = DefaultMinutes;
     public static bool HasSelection { get; private set; }
@@ -23,6 +36,12 @@ public static class MatchConfig
 
     public static AIDifficulty SelectedDifficulty { get; private set; } = DefaultDifficulty;
     public static bool HasDifficultySelection { get; private set; }
+
+    public static void SetMode(GameMode mode)
+    {
+        SelectedMode = mode;
+        HasModeSelection = true;
+    }
 
     public static void SetMinutes(int minutes)
     {
@@ -50,6 +69,8 @@ public static class MatchConfig
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetState()
     {
+        SelectedMode = DefaultMode;
+        HasModeSelection = false;
         SelectedMinutes = DefaultMinutes;
         HasSelection = false;
         SelectedDifficulty = DefaultDifficulty;

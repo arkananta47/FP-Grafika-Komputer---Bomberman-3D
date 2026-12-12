@@ -33,6 +33,10 @@ public class GameOverUI : MonoBehaviour
     public string winText = "YOU WIN!";
     public string loseSubtitle = "The CPU got you!";
     public string winSubtitle = "Island champion!";
+    public string p1WinText = "PLAYER 1 WINS!";
+    public string p2WinText = "PLAYER 2 WINS!";
+    public string p1WinSubtitle = "Player 1 is the champion!";
+    public string p2WinSubtitle = "Player 2 is the champion!";
     public Color loseColor = new Color(0.42f, 0.45f, 0.62f);
     public Color winColor = new Color(1f, 0.75f, 0.15f);
     [Tooltip("Nama scene main menu (harus ada di Build Settings).")]
@@ -57,16 +61,34 @@ public class GameOverUI : MonoBehaviour
 
     void Awake()
     {
-        if (players == null || players.Length == 0)
+        if (MatchConfig.IsMultiplayer)
         {
-            var input = FindAnyObjectByType<PlayerInputController>();
-            if (input != null) players = new[] { input.GetComponent<CharacterHealth>() };
+            var inputs = FindObjectsByType<PlayerInputController>();
+            CharacterHealth p1 = null, p2 = null;
+            foreach (var inp in inputs)
+            {
+                if (!inp.enabled) continue;
+                if (inp.Profile == PlayerInputController.InputProfile.Player2)
+                    p2 = inp.GetComponent<CharacterHealth>();
+                else if (p1 == null)
+                    p1 = inp.GetComponent<CharacterHealth>();
+            }
+            if ((players == null || players.Length == 0) && p1 != null) players = new[] { p1 };
+            if ((enemies == null || enemies.Length == 0) && p2 != null) enemies = new[] { p2 };
         }
-        if (enemies == null || enemies.Length == 0)
+        else
         {
-            var ais = FindObjectsByType<EnemyAIController>();
-            enemies = new CharacterHealth[ais.Length];
-            for (int i = 0; i < ais.Length; i++) enemies[i] = ais[i].GetComponent<CharacterHealth>();
+            if (players == null || players.Length == 0)
+            {
+                var input = FindAnyObjectByType<PlayerInputController>();
+                if (input != null) players = new[] { input.GetComponent<CharacterHealth>() };
+            }
+            if (enemies == null || enemies.Length == 0)
+            {
+                var ais = FindObjectsByType<EnemyAIController>();
+                enemies = new CharacterHealth[ais.Length];
+                for (int i = 0; i < ais.Length; i++) enemies[i] = ais[i].GetComponent<CharacterHealth>();
+            }
         }
         if (panel != null) panel.SetActive(false);
         if (restartButton != null) restartButton.onClick.AddListener(Restart);
@@ -107,11 +129,14 @@ public class GameOverUI : MonoBehaviour
     {
         yield return new WaitForSeconds(showDelay);
 
+        bool multiplayer = MatchConfig.IsMultiplayer;
         var lib = AudioManager.Library;
-        if (lib != null) AudioManager.PlayJingle(won ? lib.win : lib.lose);
+        if (lib != null) AudioManager.PlayJingle((multiplayer || won) ? lib.win : lib.lose);
 
-        if (title != null) title.text = won ? winText : loseText;
-        if (ribbon != null) ribbon.color = won ? winColor : loseColor;
+        if (title != null)
+            title.text = multiplayer ? (won ? p1WinText : p2WinText) : (won ? winText : loseText);
+        if (ribbon != null)
+            ribbon.color = (multiplayer || won) ? winColor : loseColor;
         if (portrait != null)
         {
             portrait.sprite = won ? playerPortrait : enemyPortrait;
@@ -121,7 +146,8 @@ public class GameOverUI : MonoBehaviour
         {
             var timer = FindAnyObjectByType<GameTimerHUD>();
             string time = timer != null ? FormatTime(timer.Elapsed) : null;
-            subtitle.text = (won ? winSubtitle : loseSubtitle) + (time != null ? "\nTIME  " + time : "");
+            string sub = multiplayer ? (won ? p1WinSubtitle : p2WinSubtitle) : (won ? winSubtitle : loseSubtitle);
+            subtitle.text = sub + (time != null ? "\nTIME  " + time : "");
         }
 
         if (panel != null) panel.SetActive(true);

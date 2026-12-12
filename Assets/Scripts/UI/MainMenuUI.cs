@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Main menu: Start (pilih durasi pertandingan 2/3/5 menit, lalu pilih difficulty AI Easy/Medium/Hard)
+/// Main menu: Start (pilih mode 1P vs AI / 2P lokal, durasi pertandingan 2/3/5 menit, dan difficulty AI untuk 1P)
 /// dan Settings (panel pengaturan suara).
 /// Judul bergoyang pelan; panel muncul dengan efek membesar.
 /// </summary>
@@ -18,6 +18,7 @@ public class MainMenuUI : MonoBehaviour
     [Header("Panel")]
     public CanvasGroup mainPanel;
     public CanvasGroup settingsPanel;
+    public CanvasGroup modePanel;
     public CanvasGroup timePanel;
     public CanvasGroup difficultyPanel;
     [Tooltip("Layar hitam untuk fade masuk/keluar.")]
@@ -27,6 +28,9 @@ public class MainMenuUI : MonoBehaviour
     public Button startButton;
     public Button settingsButton;
     public Button backButton;
+    public Button singlePlayerButton;
+    public Button multiplayerButton;
+    public Button modeBackButton;
     public Button twoMinutesButton;
     public Button threeMinutesButton;
     public Button fiveMinutesButton;
@@ -48,13 +52,17 @@ public class MainMenuUI : MonoBehaviour
 
     void Awake()
     {
-        // Buat panel pilih waktu & difficulty saat runtime jika belum ada di scene (supaya scene lama tetap langsung jalan).
+        // Buat panel mode, waktu, & difficulty saat runtime jika belum ada di scene (supaya scene lama tetap langsung jalan).
+        if (modePanel == null) BuildRuntimeModePanel();
         if (timePanel == null) BuildRuntimeTimePanel();
         if (difficultyPanel == null) BuildRuntimeDifficultyPanel();
 
-        if (startButton != null) startButton.onClick.AddListener(OpenTimeSelect);
+        if (startButton != null) startButton.onClick.AddListener(OpenModeSelect);
         if (settingsButton != null) settingsButton.onClick.AddListener(OpenSettings);
         if (backButton != null) backButton.onClick.AddListener(CloseSettings);
+        if (singlePlayerButton != null) singlePlayerButton.onClick.AddListener(() => SelectMode(GameMode.SinglePlayer));
+        if (multiplayerButton != null) multiplayerButton.onClick.AddListener(() => SelectMode(GameMode.LocalMultiplayer));
+        if (modeBackButton != null) modeBackButton.onClick.AddListener(CloseModeSelect);
         if (twoMinutesButton != null) twoMinutesButton.onClick.AddListener(() => SelectMinutes(2));
         if (threeMinutesButton != null) threeMinutesButton.onClick.AddListener(() => SelectMinutes(3));
         if (fiveMinutesButton != null) fiveMinutesButton.onClick.AddListener(() => SelectMinutes(5));
@@ -67,8 +75,59 @@ public class MainMenuUI : MonoBehaviour
         if (title != null) titleBase = title.anchoredPosition;
         Show(mainPanel, true);
         Show(settingsPanel, false);
+        Show(modePanel, false);
         Show(timePanel, false);
         Show(difficultyPanel, false);
+    }
+
+    void BuildRuntimeModePanel()
+    {
+        var buttons = BuildRuntimeChoicePanel(
+            "ModePanel",
+            "GAME MODE",
+            new Color(0.36f, 0.72f, 1f),
+            500f,
+            out modePanel,
+            out modeBackButton,
+            ("SinglePlayerButton", "1 PLAYER (VS AI)", new Color(0.36f, 0.72f, 1f)),
+            ("MultiplayerButton", "2 PLAYERS (LOCAL)", new Color(0.32f, 0.8f, 0.42f)));
+        if (buttons == null) return;
+        singlePlayerButton = buttons[0];
+        multiplayerButton = buttons[1];
+
+        foreach (var b in buttons)
+        {
+            if (b == null) continue;
+            var rt = (RectTransform)b.transform;
+            rt.sizeDelta = new Vector2(460f, 92f);
+            var txt = b.GetComponentInChildren<TMP_Text>();
+            if (txt != null)
+            {
+                txt.fontSize = 38f;
+                txt.fontSizeMax = 38f;
+                txt.fontSizeMin = 20f;
+            }
+        }
+
+        var rows = modePanel != null ? modePanel.transform.Find("Rows") : null;
+        if (rows != null)
+        {
+            var hintGo = new GameObject("ControlsHint", typeof(RectTransform));
+            hintGo.layer = rows.gameObject.layer;
+            var hintRt = (RectTransform)hintGo.transform;
+            hintRt.SetParent(rows, false);
+            hintRt.sizeDelta = new Vector2(680f, 44f);
+            var hint = hintGo.AddComponent<TextMeshProUGUI>();
+            var refTxt = startButton != null ? startButton.GetComponentInChildren<TMP_Text>() : null;
+            if (refTxt != null) hint.font = refTxt.font;
+            hint.text = "P1: WASD + SPACE   |   P2: ARROWS + ENTER";
+            hint.fontSize = 24f;
+            hint.fontStyle = FontStyles.Bold;
+            hint.alignment = TextAlignmentOptions.Center;
+            hint.textWrappingMode = TextWrappingModes.NoWrap;
+            hint.color = new Color(0.14f, 0.12f, 0.2f, 0.85f);
+            hint.raycastTarget = false;
+        }
     }
 
     void BuildRuntimeTimePanel()
@@ -198,14 +257,48 @@ public class MainMenuUI : MonoBehaviour
             title.anchoredPosition = titleBase + Vector2.up * (Mathf.Sin(t * 1.6f) * titleBob);
             title.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.1f) * titleTilt);
         }
-        // Escape / tombol batal menutup Settings, pilihan difficulty, atau pilihan waktu.
+        // Escape / tombol batal menutup Settings, pilihan difficulty, waktu, atau mode.
         if (UnityEngine.InputSystem.Keyboard.current != null &&
             UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (settingsPanel != null && settingsPanel.interactable) CloseSettings();
             else if (difficultyPanel != null && difficultyPanel.interactable) CloseDifficultySelect();
             else if (timePanel != null && timePanel.interactable) CloseTimeSelect();
+            else if (modePanel != null && modePanel.interactable) CloseModeSelect();
         }
+    }
+
+    public void OpenModeSelect()
+    {
+        if (loading) return;
+        if (modePanel == null)
+        {
+            SelectMode(MatchConfig.DefaultMode);
+            return;
+        }
+        Show(mainPanel, false);
+        Show(timePanel, false);
+        Show(difficultyPanel, false);
+        Show(modePanel, true);
+        if (title != null) title.gameObject.SetActive(false);
+        StartCoroutine(Pop(modePanel.transform));
+        Select(singlePlayerButton != null ? singlePlayerButton : multiplayerButton);
+    }
+
+    public void CloseModeSelect()
+    {
+        Show(modePanel, false);
+        Show(mainPanel, true);
+        if (title != null) title.gameObject.SetActive(true);
+        StartCoroutine(Pop(mainPanel.transform));
+        Select(startButton);
+    }
+
+    public void SelectMode(GameMode mode)
+    {
+        if (loading) return;
+        MatchConfig.SetMode(mode);
+        OpenTimeSelect();
     }
 
     public void OpenTimeSelect()
@@ -217,6 +310,7 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
         Show(mainPanel, false);
+        Show(modePanel, false);
         Show(difficultyPanel, false);
         Show(timePanel, true);
         if (title != null) title.gameObject.SetActive(false);
@@ -227,17 +321,29 @@ public class MainMenuUI : MonoBehaviour
     public void CloseTimeSelect()
     {
         Show(timePanel, false);
-        Show(mainPanel, true);
-        if (title != null) title.gameObject.SetActive(true);
-        StartCoroutine(Pop(mainPanel.transform));
-        Select(startButton);
+        if (modePanel != null)
+        {
+            Show(modePanel, true);
+            StartCoroutine(Pop(modePanel.transform));
+            Select(singlePlayerButton != null ? singlePlayerButton : multiplayerButton);
+        }
+        else
+        {
+            Show(mainPanel, true);
+            if (title != null) title.gameObject.SetActive(true);
+            StartCoroutine(Pop(mainPanel.transform));
+            Select(startButton);
+        }
     }
 
     public void SelectMinutes(int minutes)
     {
         if (loading) return;
         MatchConfig.SetMinutes(minutes);
-        OpenDifficultySelect();
+        if (MatchConfig.IsMultiplayer)
+            StartGame();
+        else
+            OpenDifficultySelect();
     }
 
     public void OpenDifficultySelect()
@@ -249,6 +355,7 @@ public class MainMenuUI : MonoBehaviour
             return;
         }
         Show(mainPanel, false);
+        Show(modePanel, false);
         Show(timePanel, false);
         Show(difficultyPanel, true);
         if (title != null) title.gameObject.SetActive(false);
@@ -298,6 +405,7 @@ public class MainMenuUI : MonoBehaviour
     IEnumerator LoadGame()
     {
         if (mainPanel != null) mainPanel.interactable = false;
+        if (modePanel != null) modePanel.interactable = false;
         if (timePanel != null) timePanel.interactable = false;
         if (difficultyPanel != null) difficultyPanel.interactable = false;
         if (fade != null) yield return Fade(0f, 1f);

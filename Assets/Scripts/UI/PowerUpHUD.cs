@@ -71,15 +71,20 @@ public class PowerUpHUD : MonoBehaviour
 
     void Start()
     {
-        if (target != null && target.TryGetComponent<EnemyAIController>(out var ai))
+        if (target == null) return;
+        var tagTr = transform.Find("Portrait/Tag") as RectTransform;
+        if (tagTr == null) return;
+        var tagTxt = tagTr.GetComponentInChildren<TMP_Text>();
+        if (tagTxt == null) return;
+
+        if (MatchConfig.IsMultiplayer && target.TryGetComponent<PlayerInputController>(out var input))
         {
-            var tagTr = transform.Find("Portrait/Tag") as RectTransform;
-            if (tagTr != null)
-            {
-                tagTr.sizeDelta = new Vector2(Mathf.Max(tagTr.sizeDelta.x, 124f), tagTr.sizeDelta.y);
-                var tagTxt = tagTr.GetComponentInChildren<TMP_Text>();
-                if (tagTxt != null) tagTxt.text = $"CPU ({ai.DifficultyLabel})";
-            }
+            tagTxt.text = input.Profile == PlayerInputController.InputProfile.Player2 ? "P2" : "P1";
+        }
+        else if (target.TryGetComponent<EnemyAIController>(out var ai) && ai.enabled)
+        {
+            tagTr.sizeDelta = new Vector2(Mathf.Max(tagTr.sizeDelta.x, 124f), tagTr.sizeDelta.y);
+            tagTxt.text = $"CPU ({ai.DifficultyLabel})";
         }
     }
 
