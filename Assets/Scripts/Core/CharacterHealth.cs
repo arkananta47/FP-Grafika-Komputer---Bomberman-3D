@@ -35,7 +35,7 @@ public class CharacterHealth : MonoBehaviour
 
     public void Kill()
     {
-        if (!IsAlive) return;
+        if (!enabled || !IsAlive) return;
         IsAlive = false;
         if (disableOnDeath != null)
             foreach (var b in disableOnDeath)

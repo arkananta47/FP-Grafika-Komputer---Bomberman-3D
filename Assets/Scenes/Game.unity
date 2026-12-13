@@ -170,6 +170,8 @@ MonoBehaviour:
   p2WinText: PLAYER 2 WINS!
   p1WinSubtitle: Player 1 is the champion!
   p2WinSubtitle: Player 2 is the champion!
+  drawText: DRAW!
+  drawSubtitle: No survivors left!
   loseColor: {r: 0.42, g: 0.45, b: 0.62, a: 1}
   winColor: {r: 1, g: 0.75, b: 0.15, a: 1}
   menuSceneName: MainMenu
@@ -419,8 +421,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 20347060}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3907311, y: 0, z: 0, w: 0.9205049}
-  m_LocalPosition: {x: -0.000000016461033, y: 19.465725, z: -10.586405}
+  m_LocalRotation: {x: 0.39073113, y: 0, z: 0, w: 0.92050487}
+  m_LocalPosition: {x: -0.00000017140648, y: 14.172775, z: -14.450893}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,9 +7,10 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Layar akhir ronde: "GAME OVER" saat pemain mati, "YOU WIN!" saat semua musuh mati (yang lebih dulu terjadi).
-/// Latar meredup, kartu hasil muncul membesar, potret karakter yang menang memantul, lalu tombol
-/// Play Again (muat ulang scene) dan Main Menu. Jingle menang/kalah diputar lewat AudioManager.
+/// Layar akhir ronde berbasis Last Man Standing:
+/// - 1P vs AI: ronde berlanjut hingga tersisa maksimal 1 karakter hidup (jika P1 gugur dan masih ada 2+ CPU,
+///   pertarungan komputer vs komputer tetap ditunggu sampai selesai).
+/// - Local Multiplayer: ronde berlanjut hingga tersisa maksimal 1 karakter hidup di antara P1, P2, dan AI.
 /// </summary>
 public class GameOverUI : MonoBehaviour
 {
@@ -37,6 +39,8 @@ public class GameOverUI : MonoBehaviour
     public string p2WinText = "PLAYER 2 WINS!";
     public string p1WinSubtitle = "Player 1 is the champion!";
     public string p2WinSubtitle = "Player 2 is the champion!";
+    public string drawText = "DRAW!";
+    public string drawSubtitle = "No survivors left!";
     public Color loseColor = new Color(0.42f, 0.45f, 0.62f);
     public Color winColor = new Color(1f, 0.75f, 0.15f);
     [Tooltip("Nama scene main menu (harus ada di Build Settings).")]
@@ -55,107 +59,132 @@ public class GameOverUI : MonoBehaviour
     [Min(0.01f)] public float cardPopTime = 0.5f;
 
     bool finished;
-    bool multiplayerFreeForAll;
+    bool pendingCheck;
+    bool participantsResolved;
+    bool subscribed;
+    int aiCount;
     CharacterHealth p1Health;
     CharacterHealth p2Health;
-    readonly System.Collections.Generic.List<CharacterHealth> allParticipants = new System.Collections.Generic.List<CharacterHealth>();
+    readonly List<CharacterHealth> allParticipants = new List<CharacterHealth>();
 
     /// <summary>True setelah ronde selesai (menang/kalah).</summary>
     public bool IsFinished => finished;
 
     void Awake()
     {
-        if (MatchConfig.IsMultiplayer)
-        {
-            var inputs = FindObjectsByType<PlayerInputController>();
-            CharacterHealth p1 = null, p2 = null;
-            foreach (var inp in inputs)
-            {
-                if (!inp.enabled) continue;
-                if (inp.Profile == PlayerInputController.InputProfile.Player2)
-                    p2 = inp.GetComponent<CharacterHealth>();
-                else if (p1 == null)
-                    p1 = inp.GetComponent<CharacterHealth>();
-            }
-            p1Health = p1;
-            p2Health = p2;
-
-            var aiEnemies = new System.Collections.Generic.List<CharacterHealth>();
-            foreach (var ai in FindObjectsByType<EnemyAIController>())
-            {
-                if (ai != null && ai.enabled)
-                {
-                    var h = ai.GetComponent<CharacterHealth>();
-                    if (h != null && h != p1 && h != p2) aiEnemies.Add(h);
-                }
-            }
-
-            multiplayerFreeForAll = aiEnemies.Count > 0;
-            if ((players == null || players.Length == 0) && p1 != null) players = new[] { p1 };
-            if (enemies == null || enemies.Length == 0)
-            {
-                var enemyList = new System.Collections.Generic.List<CharacterHealth>();
-                if (p2 != null) enemyList.Add(p2);
-                enemyList.AddRange(aiEnemies);
-                enemies = enemyList.ToArray();
-            }
-
-            if (p1 != null) allParticipants.Add(p1);
-            if (p2 != null) allParticipants.Add(p2);
-            allParticipants.AddRange(aiEnemies);
-        }
-        else
-        {
-            if (players == null || players.Length == 0)
-            {
-                var input = FindAnyObjectByType<PlayerInputController>();
-                if (input != null) players = new[] { input.GetComponent<CharacterHealth>() };
-            }
-            if (enemies == null || enemies.Length == 0)
-            {
-                var ais = FindObjectsByType<EnemyAIController>();
-                var aiList = new System.Collections.Generic.List<CharacterHealth>();
-                foreach (var ai in ais)
-                {
-                    if (ai == null || !ai.enabled) continue;
-                    var h = ai.GetComponent<CharacterHealth>();
-                    if (h != null) aiList.Add(h);
-                }
-                enemies = aiList.ToArray();
-            }
-        }
         if (panel != null) panel.SetActive(false);
         if (restartButton != null) restartButton.onClick.AddListener(Restart);
         if (menuButton != null) menuButton.onClick.AddListener(MainMenu);
     }
 
+    void Start()
+    {
+        ResolveParticipants();
+        SubscribeParticipants();
+        EvaluateRoundEnd();
+    }
+
     void OnEnable()
     {
-        if (players != null) foreach (var p in players) if (p != null) p.Died += OnPlayerDied;
-        if (enemies != null) foreach (var e in enemies) if (e != null) e.Died += OnEnemyDied;
+        if (participantsResolved) SubscribeParticipants();
     }
 
-    void OnDisable()
+    void OnDisable() => UnsubscribeParticipants();
+
+    void ResolveParticipants()
     {
-        if (players != null) foreach (var p in players) if (p != null) p.Died -= OnPlayerDied;
-        if (enemies != null) foreach (var e in enemies) if (e != null) e.Died -= OnEnemyDied;
+        if (participantsResolved) return;
+        participantsResolved = true;
+
+        p1Health = null;
+        p2Health = null;
+        aiCount = 0;
+        allParticipants.Clear();
+
+        foreach (var inp in FindObjectsByType<PlayerInputController>())
+        {
+            if (inp == null || !inp.enabled) continue;
+            var h = inp.GetComponent<CharacterHealth>();
+            if (h == null) continue;
+
+            if (MatchConfig.IsMultiplayer && inp.Profile == PlayerInputController.InputProfile.Player2)
+                p2Health = h;
+            else if (p1Health == null)
+                p1Health = h;
+
+            AddUniqueParticipant(h);
+        }
+
+        foreach (var ai in FindObjectsByType<EnemyAIController>())
+        {
+            if (ai == null || !ai.enabled) continue;
+            var h = ai.GetComponent<CharacterHealth>();
+            if (h == null) continue;
+
+            if (AddUniqueParticipant(h)) aiCount++;
+        }
+
+        if (players != null)
+        {
+            foreach (var p in players)
+            {
+                if (p == null) continue;
+                if (p1Health == null) p1Health = p;
+                AddUniqueParticipant(p);
+            }
+        }
+
+        if (enemies != null)
+        {
+            foreach (var e in enemies)
+            {
+                if (e == null) continue;
+                if (AddUniqueParticipant(e) && e != p1Health && e != p2Health) aiCount++;
+            }
+        }
     }
 
-    void OnPlayerDied(CharacterHealth player)
+    bool AddUniqueParticipant(CharacterHealth h)
     {
-        if (multiplayerFreeForAll) { CheckMultiplayerFreeForAll(); return; }
-        Finish(false);
+        if (h == null || allParticipants.Contains(h)) return false;
+        allParticipants.Add(h);
+        return true;
     }
 
-    void OnEnemyDied(CharacterHealth enemy)
+    void SubscribeParticipants()
     {
-        if (multiplayerFreeForAll) { CheckMultiplayerFreeForAll(); return; }
-        foreach (var e in enemies) if (e != null && e.IsAlive) return;
-        Finish(true);
+        if (subscribed) return;
+        subscribed = true;
+        foreach (var h in allParticipants)
+            if (h != null) h.Died += OnParticipantDied;
     }
 
-    void CheckMultiplayerFreeForAll()
+    void UnsubscribeParticipants()
     {
+        if (!subscribed) return;
+        subscribed = false;
+        foreach (var h in allParticipants)
+            if (h != null) h.Died -= OnParticipantDied;
+    }
+
+    void OnParticipantDied(CharacterHealth _)
+    {
+        if (finished) return;
+        // Tunda evaluasi ke LateUpdate agar kematian bersamaan di 1 frame diproses serentak (seri/draw).
+        pendingCheck = true;
+    }
+
+    void LateUpdate()
+    {
+        if (!pendingCheck || finished) return;
+        pendingCheck = false;
+        EvaluateRoundEnd();
+    }
+
+    void EvaluateRoundEnd()
+    {
+        if (finished || allParticipants.Count == 0) return;
+
         int alive = 0;
         CharacterHealth lastAlive = null;
         foreach (var h in allParticipants)
@@ -166,59 +195,61 @@ public class GameOverUI : MonoBehaviour
                 lastAlive = h;
             }
         }
+
         if (alive > 1) return;
 
-        bool p1Won = lastAlive != null && lastAlive == p1Health;
-        bool p2Won = lastAlive != null && lastAlive == p2Health;
-        FinishMultiplayerResult(p1Won, p2Won);
-    }
-
-    void Finish(bool won)
-    {
-        if (finished) return;
         finished = true;
         // Yang menang tidak bisa mati lagi oleh sisa bom setelah ronde selesai.
-        foreach (var h in won ? players : enemies)
-            if (h != null) h.enabled = false;
-        StartCoroutine(Show(won, MatchConfig.IsMultiplayer && !won));
+        if (lastAlive != null) lastAlive.enabled = false;
+        StartCoroutine(Show(lastAlive));
     }
 
-    void FinishMultiplayerResult(bool p1Won, bool p2Won)
-    {
-        if (finished) return;
-        finished = true;
-        foreach (var h in allParticipants)
-            if (h != null && h.IsAlive) h.enabled = false;
-        StartCoroutine(Show(p1Won, p2Won));
-    }
-
-    IEnumerator Show(bool won, bool p2Won = false)
+    IEnumerator Show(CharacterHealth winner)
     {
         yield return new WaitForSeconds(showDelay);
 
         bool multiplayer = MatchConfig.IsMultiplayer;
-        bool humanWonInMulti = multiplayer && (won || p2Won);
+        bool p1Won = winner != null && winner == p1Health;
+        bool p2Won = multiplayer && winner != null && winner == p2Health;
+        bool isDraw = winner == null;
+        bool humanWon = p1Won || p2Won;
+
         var lib = AudioManager.Library;
-        if (lib != null) AudioManager.PlayJingle((humanWonInMulti || (!multiplayer && won)) ? lib.win : lib.lose);
+        if (lib != null) AudioManager.PlayJingle(humanWon ? lib.win : lib.lose);
 
         if (title != null)
-            title.text = multiplayer
-                ? (won ? p1WinText : p2Won ? p2WinText : loseText)
-                : (won ? winText : loseText);
+        {
+            if (isDraw)
+                title.text = drawText;
+            else if (multiplayer)
+                title.text = p1Won ? p1WinText : p2Won ? p2WinText : loseText;
+            else
+                title.text = p1Won ? winText : loseText;
+        }
+
         if (ribbon != null)
-            ribbon.color = (humanWonInMulti || (!multiplayer && won)) ? winColor : loseColor;
+            ribbon.color = humanWon ? winColor : loseColor;
+
         if (portrait != null)
         {
-            portrait.sprite = won ? playerPortrait : enemyPortrait;
+            portrait.sprite = p1Won ? playerPortrait : enemyPortrait;
             portrait.enabled = portrait.sprite != null;
         }
+
         if (subtitle != null)
         {
             var timer = FindAnyObjectByType<GameTimerHUD>();
             string time = timer != null ? FormatTime(timer.Elapsed) : null;
-            string sub = multiplayer
-                ? (won ? p1WinSubtitle : p2Won ? p2WinSubtitle : loseSubtitle)
-                : (won ? winSubtitle : loseSubtitle);
+            string sub;
+            if (isDraw)
+                sub = drawSubtitle;
+            else if (multiplayer)
+                sub = p1Won ? p1WinSubtitle : p2Won ? p2WinSubtitle : $"{GetCpuLabel(winner)} wins the match!";
+            else if (p1Won)
+                sub = winSubtitle;
+            else
+                sub = aiCount > 1 ? $"{GetCpuLabel(winner)} wins the match!" : loseSubtitle;
+
             subtitle.text = sub + (time != null ? "\nTIME  " + time : "");
         }
 
@@ -243,6 +274,16 @@ public class GameOverUI : MonoBehaviour
         if (overlay != null) overlay.alpha = 1f;
         if (card != null) card.localScale = Vector3.one;
         if (portrait != null) portrait.rectTransform.localScale = Vector3.one;
+    }
+
+    string GetCpuLabel(CharacterHealth winner)
+    {
+        if (winner != null && winner.TryGetComponent<EnemyAIController>(out var ai))
+        {
+            if (ai.slotIndex >= 2) return $"CPU {ai.slotIndex}";
+            return aiCount > 1 ? "CPU 1" : "CPU";
+        }
+        return "CPU";
     }
 
     static string FormatTime(float seconds)

@@ -51,7 +51,11 @@ public class GameTimerHUD : MonoBehaviour
     float tick = -1f;
     Vector2 badgeBase;
     CharacterHealth playerHealth;
-    CharacterHealth[] enemies;
+    readonly System.Collections.Generic.List<CharacterHealth> participants = new System.Collections.Generic.List<CharacterHealth>();
+    bool participantsResolved;
+    bool subscribed;
+    bool pendingDeathCheck;
+    bool playerEliminatedNoticePending;
     ArenaGenerator arena;
     CameraShake cameraShake;
 
@@ -74,50 +78,54 @@ public class GameTimerHUD : MonoBehaviour
         arena = FindAnyObjectByType<ArenaGenerator>();
         cameraShake = Camera.main != null ? Camera.main.GetComponent<CameraShake>() : FindAnyObjectByType<CameraShake>();
 
-        var inputs = FindObjectsByType<PlayerInputController>();
-        if (MatchConfig.IsMultiplayer)
+        CreateNoticeLabel();
+    }
+
+    void Start()
+    {
+        ResolveParticipants();
+        SubscribeParticipants();
+        if (Running && !HasMultipleSurvivors()) StopTimer();
+    }
+
+    void ResolveParticipants()
+    {
+        if (participantsResolved) return;
+        participantsResolved = true;
+        participants.Clear();
+
+        if (!MatchConfig.IsMultiplayer)
         {
-            var p2List = new System.Collections.Generic.List<CharacterHealth>();
-            foreach (var inp in inputs)
+            foreach (var inp in FindObjectsByType<PlayerInputController>())
             {
-                if (!inp.enabled) continue;
-                var h = inp.GetComponent<CharacterHealth>();
-                if (h == null) continue;
-                if (inp.Profile == PlayerInputController.InputProfile.Player2)
-                    p2List.Add(h);
-                else if (playerHealth == null)
-                    playerHealth = h;
-                else
-                    p2List.Add(h);
+                if (inp != null && inp.enabled)
+                {
+                    playerHealth = inp.GetComponent<CharacterHealth>();
+                    if (playerHealth != null) break;
+                }
             }
-            foreach (var ai in FindObjectsByType<EnemyAIController>())
-            {
-                if (ai == null || !ai.enabled) continue;
-                var h = ai.GetComponent<CharacterHealth>();
-                if (h != null && h != playerHealth && !p2List.Contains(h)) p2List.Add(h);
-            }
-            enemies = p2List.ToArray();
-        }
-        else
-        {
-            foreach (var inp in inputs)
-            {
-                if (!inp.enabled) continue;
-                playerHealth = inp.GetComponent<CharacterHealth>();
-                if (playerHealth != null) break;
-            }
-            var ais = FindObjectsByType<EnemyAIController>();
-            var aiList = new System.Collections.Generic.List<CharacterHealth>();
-            foreach (var ai in ais)
-            {
-                if (!ai.enabled) continue;
-                var h = ai.GetComponent<CharacterHealth>();
-                if (h != null) aiList.Add(h);
-            }
-            enemies = aiList.ToArray();
         }
 
-        CreateNoticeLabel();
+        foreach (var h in CharacterHealth.All)
+        {
+            if (h != null && !participants.Contains(h)) participants.Add(h);
+        }
+    }
+
+    void SubscribeParticipants()
+    {
+        if (subscribed) return;
+        subscribed = true;
+        foreach (var h in participants)
+            if (h != null) h.Died += OnCharacterDied;
+    }
+
+    void UnsubscribeParticipants()
+    {
+        if (!subscribed) return;
+        subscribed = false;
+        foreach (var h in participants)
+            if (h != null) h.Died -= OnCharacterDied;
     }
 
     void CreateNoticeLabel()
@@ -146,33 +154,40 @@ public class GameTimerHUD : MonoBehaviour
 
     void OnEnable()
     {
-        if (playerHealth != null) playerHealth.Died += OnPlayerDied;
-        foreach (var e in enemies) if (e != null) e.Died += OnEnemyDied;
+        if (participantsResolved) SubscribeParticipants();
         Refresh(force: true);
     }
 
     void OnDisable()
     {
-        if (playerHealth != null) playerHealth.Died -= OnPlayerDied;
-        foreach (var e in enemies) if (e != null) e.Died -= OnEnemyDied;
+        UnsubscribeParticipants();
         if (arena != null) arena.ClearShrinkWarning();
     }
 
-    void OnEnemyDied(CharacterHealth _)
+    void OnCharacterDied(CharacterHealth who)
     {
-        if (!MatchConfig.IsMultiplayer)
+        pendingDeathCheck = true;
+        if (!MatchConfig.IsMultiplayer && who == playerHealth)
+            playerEliminatedNoticePending = true;
+    }
+
+    void LateUpdate()
+    {
+        if (!pendingDeathCheck) return;
+        pendingDeathCheck = false;
+
+        if (!HasMultipleSurvivors())
         {
-            foreach (var e in enemies) if (e != null && e.IsAlive) return;
+            playerEliminatedNoticePending = false;
             StopTimer();
             return;
         }
-        if (!HasMultipleSurvivors()) StopTimer();
-    }
 
-    void OnPlayerDied(CharacterHealth _)
-    {
-        if (!MatchConfig.IsMultiplayer || !HasMultipleSurvivors())
-            StopTimer();
+        if (playerEliminatedNoticePending)
+        {
+            playerEliminatedNoticePending = false;
+            ShowNotice("ELIMINATED! WATCHING CPU MATCH...", warningColor, 3.5f);
+        }
     }
 
     void StopTimer()

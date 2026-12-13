@@ -87,16 +87,23 @@ public static class MatchArenaSetup
 
         if (playerCount <= 2) return;
 
-        // Kloning karakter bot tambahan dari Enemy sebelum EnemyAIController.Awake() berjalan.
+        // Kloning karakter bot tambahan dengan forceAIOnly aktif sebelum Awake() bot dijalankan oleh Instantiate().
         for (int slot = 2; slot < playerCount && slot < spawns.Length; slot++)
         {
+            bool prevForceAI = firstEnemy.forceAIOnly;
+            firstEnemy.forceAIOnly = true;
             var botGo = Object.Instantiate(firstEnemy.gameObject);
+            firstEnemy.forceAIOnly = prevForceAI;
+
             botGo.name = $"Enemy_{slot + 1}";
             PlaceAtCell(botGo.transform, arena, spawns[slot]);
 
+            if (botGo.TryGetComponent<PlayerInputController>(out var extraInput))
+                Object.Destroy(extraInput);
             if (botGo.TryGetComponent<EnemyAIController>(out var ai))
             {
                 ai.forceAIOnly = true;
+                ai.enabled = true;
                 ai.slotIndex = slot;
                 ai.arena = arena;
             }
