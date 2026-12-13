@@ -28,7 +28,7 @@ public class CameraFit : MonoBehaviour
     public ArenaGenerator arena;
 
     [Tooltip("Sudut miring kamera ke bawah (derajat). 90 = tegak lurus dari atas.")]
-    [Range(10f, 89f)] public float pitch = 55f;
+    [Range(10f, 89f)] public float pitch = 46f;
     [Tooltip("Field of view vertikal (derajat).")]
     [Range(5f, 120f)] public float fieldOfView = 30f;
     [Tooltip("Jarak minimum isi arena ke tepi layar, sebagai bagian dari lebar/tinggi layar (0.02 = 2%).")]

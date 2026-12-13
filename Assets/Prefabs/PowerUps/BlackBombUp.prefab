@@ -190,7 +190,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PowerUp
   type: 0
   visual: {fileID: 5526170602459913268}
-  spinSpeed: 90
+  spinSpeed: 120
   bobHeight: 0.08
   bobSpeed: 3
   spawnProtection: 1

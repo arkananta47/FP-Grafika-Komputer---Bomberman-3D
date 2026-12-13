@@ -11,6 +11,8 @@ public class PowerUpReceiver : MonoBehaviour
     public BombPlacer bombPlacer;
     [Tooltip("Kosong = dicari otomatis.")]
     public GridMover mover;
+    [Tooltip("Kosong = dicari / ditambahkan otomatis.")]
+    public PowerUpAbsorbEffect absorbEffect;
 
     [Header("Extra Bomb")]
     [Min(1)] public int bombsPerPickup = 1;
@@ -44,6 +46,8 @@ public class PowerUpReceiver : MonoBehaviour
     {
         if (bombPlacer == null) bombPlacer = GetComponent<BombPlacer>();
         if (mover == null) mover = GetComponent<GridMover>();
+        if (absorbEffect == null) absorbEffect = GetComponent<PowerUpAbsorbEffect>();
+        if (absorbEffect == null) absorbEffect = gameObject.AddComponent<PowerUpAbsorbEffect>();
         if (mover != null) baseSpeedMultiplier = mover.speedMultiplier;
     }
 
@@ -81,6 +85,8 @@ public class PowerUpReceiver : MonoBehaviour
                 SpeedBoostChanged?.Invoke(true);
                 break;
         }
+        if (absorbEffect == null) absorbEffect = GetComponent<PowerUpAbsorbEffect>() ?? gameObject.AddComponent<PowerUpAbsorbEffect>();
+        absorbEffect.Play(type);
         PickedUp?.Invoke(type);
     }
 
