@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 615a6bc0f49813c78a9e9617a5f53cec
+guid: 97254a73812078ec8b65e6c37b820999
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -50,7 +50,7 @@ ModelImporter:
       loopBlendPositionXZ: 0
       keepOriginalOrientation: 1
       keepOriginalPositionY: 1
-      keepOriginalPositionXZ: 0
+      keepOriginalPositionXZ: 1
       heightFromFeet: 0
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
@@ -618,7 +618,7 @@ ModelImporter:
     hasTranslationDoF: 0
     hasExtraRoot: 0
     skeletonHasParents: 1
-  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: 08bb2f7f512776b4b92e34212fd3afe6, type: 3}
+  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: 39bd1fd49144afb26a66e2180222a44f, type: 3}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
   humanoidOversampling: 1

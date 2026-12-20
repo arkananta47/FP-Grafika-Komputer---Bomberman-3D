@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 08bb2f7f512776b4b92e34212fd3afe6
+guid: 39bd1fd49144afb26a66e2180222a44f
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -47,8 +47,8 @@ ModelImporter:
       loopBlend: 1
       loopBlendOrientation: 1
       loopBlendPositionY: 1
-      loopBlendPositionXZ: 0
-      keepOriginalOrientation: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 0
       keepOriginalPositionY: 1
       keepOriginalPositionXZ: 0
       heightFromFeet: 0
@@ -106,7 +106,7 @@ ModelImporter:
     strictVertexDataChecks: 0
   tangentSpace:
     normalSmoothAngle: 60
-    normalImportMode: 1
+    normalImportMode: 0
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

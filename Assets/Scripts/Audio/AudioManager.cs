@@ -1,140 +1,73 @@
-using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Pemutar musik & efek suara global (satu instance, bertahan antar scene). Dibuat otomatis saat pertama dipakai.
-/// Musik dipilih per scene: scene bernama <see cref="MenuSceneName"/> memutar menuMusic, lainnya gameMusic.
-/// Volume = GameAudio.Master × GameAudio.Music / GameAudio.Sfx, diperbarui langsung saat pengaturan berubah.
-/// </summary>
+/// <summary>Pemutar musik dan efek suara (singleton, tetap hidup saat pindah scene).</summary>
 public class AudioManager : MonoBehaviour
 {
-    public const string MenuSceneName = "MainMenu";
+    public enum Sfx { BombPlace, Explosion, PowerUp, Death, Click, Win, Lose }
 
-    static AudioManager instance;
-    AudioLibrary library;
-    AudioSource music, sfx, jingle;
-    float musicDuck = 1f;
-    float pauseDuck = 1f;
+    public static AudioManager Instance { get; private set; }
 
-    public static AudioLibrary Library => Instance.library;
+    [Header("Musik")]
+    public AudioClip musicMenu;
+    public AudioClip musicGame;
+    [Range(0f, 1f)] public float musicVolume = 0.45f;
 
-    public static AudioManager Instance
-    {
-        get
-        {
-            if (instance == null)
-            {
-                var go = new GameObject("AudioManager");
-                instance = go.AddComponent<AudioManager>();
-            }
-            return instance;
-        }
-    }
+    [Header("Efek suara")]
+    public AudioClip bombPlace;
+    public AudioClip explosion;
+    public AudioClip powerUp;
+    public AudioClip death;
+    public AudioClip click;
+    public AudioClip jingleWin;
+    public AudioClip jingleLose;
+    [Range(0f, 1f)] public float sfxVolume = 0.9f;
 
-    // Pastikan musik mulai di scene pertama walau belum ada yang memanggil AudioManager.
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Bootstrap() => _ = Instance;
+    AudioSource musicSource;
+    AudioSource sfxSource;
 
     void Awake()
     {
-        if (instance != null && instance != this) { Destroy(gameObject); return; }
-        instance = this;
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        library = Resources.Load<AudioLibrary>("AudioLibrary");
-        music = NewSource(loop: true);
-        sfx = NewSource(loop: false);
-        jingle = NewSource(loop: false);
+        musicSource = gameObject.AddComponent<AudioSource>();
+        musicSource.loop = true;
+        musicSource.playOnAwake = false;
+        musicSource.volume = musicVolume;
 
-        GameAudio.Changed += ApplyVolumes;
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        ApplyVolumes();
-        PlayMusicFor(SceneManager.GetActiveScene());
+        sfxSource = gameObject.AddComponent<AudioSource>();
+        sfxSource.playOnAwake = false;
     }
 
-    void OnDestroy()
+    public static void PlayMusic(bool menu)
     {
-        if (instance != this) return;
-        GameAudio.Changed -= ApplyVolumes;
-        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (Instance == null) return;
+        var clip = menu ? Instance.musicMenu : Instance.musicGame;
+        var src = Instance.musicSource;
+        if (src.clip == clip && src.isPlaying) return;
+        src.clip = clip;
+        src.Play();
     }
 
-    AudioSource NewSource(bool loop)
+    public static void StopMusic()
     {
-        var s = gameObject.AddComponent<AudioSource>();
-        s.playOnAwake = false;
-        s.loop = loop;
-        s.spatialBlend = 0f;
-        return s;
+        if (Instance != null) Instance.musicSource.Stop();
     }
 
-    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    public static void Play(Sfx sfx)
     {
-        if (mode != LoadSceneMode.Single) return;
-        jingle.Stop();
-        musicDuck = 1f;
-        pauseDuck = 1f;
-        ApplyVolumes();
-        PlayMusicFor(scene);
-    }
-
-    void PlayMusicFor(Scene scene)
-    {
-        if (library == null) return;
-        var clip = scene.name == MenuSceneName ? library.menuMusic : library.gameMusic;
-        if (clip == null || (music.clip == clip && music.isPlaying)) return;
-        music.clip = clip;
-        music.Play();
-    }
-
-    void ApplyVolumes()
-    {
-        music.volume = GameAudio.Master * GameAudio.Music * musicDuck * pauseDuck;
-        sfx.volume = GameAudio.Master * GameAudio.Sfx;
-        jingle.volume = GameAudio.Master * GameAudio.Sfx;
-    }
-
-    /// <summary>Putar efek suara sekali. Pitch sedikit diacak supaya suara berulang tidak monoton.</summary>
-    public static void PlaySfx(AudioClip clip, float volume = 1f, float pitchJitter = 0.05f)
-    {
-        if (clip == null) return;
-        var m = Instance;
-        m.sfx.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
-        m.sfx.PlayOneShot(clip, volume);
-    }
-
-    /// <summary>Jingle akhir ronde: musik dipelankan dulu supaya jingle terdengar jelas.</summary>
-    public static void PlayJingle(AudioClip clip)
-    {
-        if (clip == null) return;
-        var m = Instance;
-        m.StopAllCoroutines();
-        m.StartCoroutine(m.DuckMusic(0.15f, 0.4f));
-        m.jingle.clip = clip;
-        m.jingle.Play();
-    }
-
-    IEnumerator DuckMusic(float target, float time)
-    {
-        float start = musicDuck;
-        for (float t = 0f; t < time; t += Time.unscaledDeltaTime)
+        if (Instance == null) return;
+        AudioClip clip = sfx switch
         {
-            musicDuck = Mathf.Lerp(start, target, t / time);
-            ApplyVolumes();
-            yield return null;
-        }
-        musicDuck = target;
-        ApplyVolumes();
+            Sfx.BombPlace => Instance.bombPlace,
+            Sfx.Explosion => Instance.explosion,
+            Sfx.PowerUp => Instance.powerUp,
+            Sfx.Death => Instance.death,
+            Sfx.Click => Instance.click,
+            Sfx.Win => Instance.jingleWin,
+            _ => Instance.jingleLose,
+        };
+        if (clip != null) Instance.sfxSource.PlayOneShot(clip, Instance.sfxVolume);
     }
-
-    /// <summary>Pelankan musik (mis. saat dijeda). 1 = normal.</summary>
-    public static void SetMusicDuck(float amount)
-    {
-        if (instance == null) return;
-        instance.pauseDuck = Mathf.Clamp01(amount);
-        instance.ApplyVolumes();
-    }
-
-    public static void Click() => PlaySfx(Library != null ? Library.click : null, 0.8f, 0.03f);
 }

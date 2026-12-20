@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 1553f1d65ca18b665b230d04fe5e2ae2
+guid: 1920a252d4dc7d078a36f3125bdf9711
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -47,10 +47,10 @@ ModelImporter:
       loopBlend: 1
       loopBlendOrientation: 1
       loopBlendPositionY: 1
-      loopBlendPositionXZ: 0
+      loopBlendPositionXZ: 1
       keepOriginalOrientation: 1
       keepOriginalPositionY: 1
-      keepOriginalPositionXZ: 0
+      keepOriginalPositionXZ: 1
       heightFromFeet: 0
       mirror: 0
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
@@ -106,7 +106,7 @@ ModelImporter:
     strictVertexDataChecks: 0
   tangentSpace:
     normalSmoothAngle: 60
-    normalImportMode: 1
+    normalImportMode: 0
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
@@ -618,7 +618,7 @@ ModelImporter:
     hasTranslationDoF: 0
     hasExtraRoot: 0
     skeletonHasParents: 1
-  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: 08bb2f7f512776b4b92e34212fd3afe6, type: 3}
+  lastHumanDescriptionAvatarSource: {fileID: 9000000, guid: 39bd1fd49144afb26a66e2180222a44f, type: 3}
   autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 3
   humanoidOversampling: 1
