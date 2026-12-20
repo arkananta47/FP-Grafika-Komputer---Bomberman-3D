@@ -9,6 +9,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MAT_Icon_Bomb
     second: {fileID: 2100000, guid: 8bd97298fd4af96c5aa316c0fed7217e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.001
+    second: {fileID: 2100000, guid: aa23cdd9b9d48b79f9e012c3cde09b65, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.004
+    second: {fileID: 2100000, guid: 1c1a409eea2002fe59de42668eff05e5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
